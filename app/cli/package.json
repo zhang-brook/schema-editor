@@ -7,7 +7,7 @@
   "repository": {
     "type": "git",
     "url": "https://github.com/zhang-brook/schema-editor",
-    "directory": "packages/cli"
+    "directory": "app/cli"
   },
   "type": "module",
   "bin": {

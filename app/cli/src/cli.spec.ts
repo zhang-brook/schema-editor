@@ -3,8 +3,8 @@ import { existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createDefaultCommonConfig } from '../../core/src/core/workspace/workspace-session'
-import type { Table } from '../../core/src/types/schema'
+import { createDefaultCommonConfig } from '../../../packages/core/src/core/workspace/workspace-session'
+import type { Table } from '../../../packages/core/src/types/schema'
 import { runCli } from './cli'
 
 const tempDirs: string[] = []

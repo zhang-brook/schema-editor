@@ -1,7 +1,7 @@
-import { validateProject, type ValidationIssue } from '../../core/src/core/validation/index'
-import { COMMON_FILE, INITIAL_DATA_FILE, SCHEMA_FILE, TABLE_FILE } from '../../core/src/core/workspace/layout'
-import { databasePath, type ProjectDocuments } from '../../core/src/core/workspace/project-documents'
-import type { CommonConfig, InitialData, Schema } from '../../core/src/types/schema'
+import { validateProject, type ValidationIssue } from '../../../packages/core/src/core/validation/index'
+import { COMMON_FILE, INITIAL_DATA_FILE, SCHEMA_FILE, TABLE_FILE } from '../../../packages/core/src/core/workspace/layout'
+import { databasePath, type ProjectDocuments } from '../../../packages/core/src/core/workspace/project-documents'
+import type { CommonConfig, InitialData, Schema } from '../../../packages/core/src/types/schema'
 import { NodeProjectReader } from './node-reader'
 
 /** Result of reading a project directory for validation: the assembled in-memory project plus every issue found */

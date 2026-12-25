@@ -105,6 +105,16 @@ app/
 │   │   └── ui-preferences.ts    # 创建窗口前读取的窗口外观偏好
 │   ├── vite.config.mts          # 主进程 / preload 的 CJS 构建（两次单入口，preload 必须自包含）
 │   └── electron-builder.mjs     # 打包配置（Windows NSIS/portable、macOS dmg/zip、Linux AppImage/deb），注入根版本号，产物名区分系统与架构
+├── cli/                         # schema-editor-cli：npm 分发的命令行工具（validate / generate / schema），打成 dist/cli.mjs
+│   ├── scripts/build.mjs        # 用 rolldown 把 src/cli.ts、core 与 JSON Schema 打成单文件 dist/cli.mjs
+│   └── src/
+│       ├── cli.ts               # 入口：参数解析与命令分发
+│       ├── node-reader.ts       # 基于 node:fs 的只读项目访问，路径与编辑器写入器同为项目相对 POSIX 路径
+│       ├── project-loader.ts    # validate 用的宽容加载：坏文件转为问题，保留原始键以便发现多余属性
+│       └── commands/
+│           ├── validate.ts      # validate：JSON Schema + 语义校验，支持 --json / --strict
+│           ├── generate.ts      # generate：先跑校验，再写出 output/<dialect>/*.sql
+│           └── schema.ts        # schema：打印生成的 JSON Schema 契约，供 AI Agent 使用
 └── packages/
     ├── core/                    # schema-editor-core：与 UI、与 Vue 运行时无关的领域核心，网页与桌面共用
     │   ├── package.json         # 源码直出（exports 指向 src/*.ts），宿主构建工具直接编译，无独立构建步骤
@@ -168,17 +178,7 @@ app/
     │               ├── create-table-parser.ts # CREATE TABLE 语句解析
     │               ├── dialect-detector.ts  # 方言自动检测
     │               └── type-mapper.ts   # 字段类型映射
-    ├── bridge/                  # 桌面桥接协议：IPC 通道名与请求/响应负载（主进程 / preload / 渲染端共用）
-    └── cli/                     # schema-editor-cli：npm 分发的命令行工具（validate / generate / schema）
-        ├── scripts/build.mjs    # 用 rolldown 把 src/cli.ts、core 与 JSON Schema 打成单文件 dist/cli.mjs
-        └── src/
-            ├── cli.ts           # 入口：参数解析与命令分发
-            ├── node-reader.ts   # 基于 node:fs 的只读项目访问，路径与编辑器写入器同为项目相对 POSIX 路径
-            ├── project-loader.ts # validate 用的宽容加载：坏文件转为问题，保留原始键以便发现多余属性
-            └── commands/
-                ├── validate.ts  # validate：JSON Schema + 语义校验，支持 --json / --strict
-                ├── generate.ts  # generate：先跑校验，再写出 output/<dialect>/*.sql
-                └── schema.ts    # schema：打印生成的 JSON Schema 契约，供 AI Agent 使用
+    └── bridge/                  # 桌面桥接协议：IPC 通道名与请求/响应负载（主进程 / preload / 渲染端共用）
 ```
 
 仓库根存放各应用共用的工具与配置：TypeScript 工程引用、ESLint / oxlint / oxfmt 配置、`scripts/` 下的脚本、`docs/` 下的补充文档。
@@ -216,7 +216,7 @@ app/
 4. **写入器可替换**：本地文件夹与 Git 分支共用同一个协调器接口。Git 写入器声明不支持自动保存，协调器据此关掉两组开关、把改动留在内存，「保存」升级为「提交」：先按手动保存的口径算出待提交文件供弹窗预览，确认后一次 commit，内容未变化的文件不会重复提交；提交前比对分支头，与加载时的快照不一致就拒绝，避免盖掉他人推送
 5. **结构规范单一来源**：磁盘文档形态定义在 `types/documents.ts` 与 `types/schema.ts`，JSON Schema（draft 2020-12）由 `pnpm schema:generate` 生成到 `packages/core/schema/`，CI 用 `pnpm schema:check` 检查是否过期
 6. **结构校验**：`core/validation` 的 `validateProject(project)` 先按生成的 JSON Schema 逐文档做结构校验（`json-schema.ts` 是不引入依赖的精简求值器，只支持生成器实际输出的关键字，遇到其它关键字直接抛错，让 schema 漂移立刻暴露），再做 JSON Schema 表达不了的语义校验：目录名合法性与落盘冲突、字段 / 索引名重复、索引列引用不存在的字段、各方言类型解析、公共字段 / 统一类型引用、初始数据未知列等。每个问题带稳定 `code`、项目相对路径 `file`、RFC 6901 `pointer` 以及 `error` / `warning` 级别，网页端（设置 → 项目信息）与 CLI 共用同一份结果
-7. **同一套核心之上的 npm CLI**：`packages/cli` 提供 `schema-editor validate | generate | schema`，由 rolldown 打成无运行时依赖的单文件 `dist/cli.mjs`（`pnpm cli:build`）。`validate` 是 CI / Agent 的卡口（有错误退出码 1，`--json` 输出机器可读报告，`--strict` 让警告也失败）；`generate` 复用 `loadWorkspaceDocuments` + `generatedFileChanges`，SQL 产物与编辑器逐字节一致；`schema` 打印 JSON Schema 契约，AI Agent 不必猜字段名。稳定的问题码见 `packages/cli/README.md`
+7. **同一套核心之上的 npm CLI**：`app/cli` 提供 `schema-editor validate | generate | schema`，由 rolldown 打成无运行时依赖的单文件 `dist/cli.mjs`（`pnpm cli:build`）。`validate` 是 CI / Agent 的卡口（有错误退出码 1，`--json` 输出机器可读报告，`--strict` 让警告也失败）；`generate` 复用 `loadWorkspaceDocuments` + `generatedFileChanges`，SQL 产物与编辑器逐字节一致；`schema` 打印 JSON Schema 契约，AI Agent 不必猜字段名。稳定的问题码见 `app/cli/README.md`
 
 ## 脚本
 
@@ -224,14 +224,14 @@ app/
 pnpm dev           # 启动 Vite 开发服务器
 pnpm build         # app/web：并行执行类型检查 + 生产构建
 pnpm preview       # 预览生产构建
-pnpm test:unit     # Vitest 单元测试（覆盖 packages/core、app/web、app/desktop 与 packages/cli）
-pnpm type-check    # 全仓类型检查（根配置 + packages/core + app/web + app/desktop + packages/cli）
+pnpm test:unit     # Vitest 单元测试（覆盖 packages/core、app/web、app/desktop 与 app/cli）
+pnpm type-check    # 全仓类型检查（根配置 + packages/core + app/web + app/desktop + app/cli）
 pnpm lint          # 串行：oxlint → eslint（覆盖整个仓库）
 pnpm format        # oxfmt 格式化 app/web/src
 pnpm changelog     # 生成 CHANGELOG（版本号取自仓库根 package.json）
 pnpm schema:generate  # 从 TS 类型重新生成 packages/core/schema/*.schema.json
 pnpm schema:check     # 检查已提交的 JSON Schema 是否与类型一致（CI 使用）
-pnpm cli:build        # 把 packages/cli 打成 dist/cli.mjs（npm 包名 schema-editor-cli）
+pnpm cli:build        # 把 app/cli 打成 dist/cli.mjs（npm 包名 schema-editor-cli）
 ```
 
 桌面端：

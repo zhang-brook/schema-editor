@@ -228,6 +228,8 @@ importers:
         specifier: ^10.4.1
         version: 10.4.1(eslint@10.13.0)(supports-color@7.2.0)
 
+  app/cli: {}
+
   app/desktop:
     dependencies:
       electron-updater:
@@ -312,8 +314,6 @@ importers:
         version: 3.3.13(typescript@6.0.3)
 
   packages/bridge: {}
-
-  packages/cli: {}
 
   packages/core:
     dependencies:

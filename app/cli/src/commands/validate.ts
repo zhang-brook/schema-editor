@@ -1,4 +1,4 @@
-import type { ValidationIssue } from '../../../core/src/core/validation/index'
+import type { ValidationIssue } from '../../../../packages/core/src/core/validation/index'
 import { loadProjectForValidation } from '../project-loader'
 
 export interface CommandResult {

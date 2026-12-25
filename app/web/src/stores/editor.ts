@@ -26,7 +26,6 @@ import { normalizeSubdir, parseRepoUrl } from 'schema-editor-core/core/workspace
 import { connectGitWorkspace } from 'schema-editor-core/core/workspace/git/workspace'
 import { readGitToken, storeGitToken } from 'schema-editor-core/core/workspace/git/credentials'
 import { jsonContent } from 'schema-editor-core/core/workspace/project-documents'
-import { loadGenerateAiGuide, saveGenerateAiGuide } from 'schema-editor-core/utils/ai-guide'
 import { ALL_SQL_DIALECTS, type SqlDialect } from 'schema-editor-core/utils/sql-generator/shared'
 import type { UnifiedTypeDefinition } from 'schema-editor-core/types/schema'
 import type { ParsedTable, ParseMessage } from 'schema-editor-core/utils/sql-parser'
@@ -78,10 +77,6 @@ export const useEditorStore = defineStore('editor', () => {
   const commitPendingChanges = ref<StagedChange[]>([])
   const commitMessage = ref('')
   let commitResolve: ((confirmed: boolean) => void) | null = null
-
-  // ===== Project setting: whether to generate/update the AI JSON structure guide in the user-opened folder =====
-  // This setting is saved with the project to common.json (commonConfig.generate_ai_guide), defaults to false
-  const generateAiGuide = ref<boolean>(false)
 
   // ===== Saving: changes are incrementally persisted through the workspace session =====
   const AUTO_SAVE_PREF = 'schema-editor.autosave'
@@ -482,7 +477,6 @@ export const useEditorStore = defineStore('editor', () => {
   /** Discard the current in-memory state when switching or closing projects; unsaved changes must be confirmed beforehand */
   function _resetMemory() {
     commonConfig.value = null
-    generateAiGuide.value = false
     schemas.length = 0
     initialDataMap.clear()
     initialDataDeletedKeys.clear()
@@ -561,7 +555,6 @@ export const useEditorStore = defineStore('editor', () => {
     commonConfig.value = project.common
     schemas.push(...project.schemas)
     for (const [key, data] of project.initialData) initialDataMap.set(key, data)
-    generateAiGuide.value = loadGenerateAiGuide(commonConfig.value)
 
     // Auto-select the first schema
     if (schemas.length > 0) {
@@ -798,7 +791,7 @@ export const useEditorStore = defineStore('editor', () => {
   }
 
   /**
-   * Manual save: write the in-memory project documents as a batch and rebuild every derived file (SQL under output/, AI guide).
+   * Manual save: write the in-memory project documents as a batch and rebuild every derived file (SQL under output/).
    * So saving works even with no pending changes: it restores derived files that were deleted externally from disk.
    * In Git mode, first show the commit dialog to collect the commit message, then commit all changes at once after confirmation.
    */
@@ -884,13 +877,6 @@ export const useEditorStore = defineStore('editor', () => {
     if (!(await confirmLeaveUnsaved())) return false
     await closeProject(silent)
     return true
-  }
-
-  /** Toggle "generate AI guide": writes to common.json; the guide file is created or deleted with this change */
-  function setGenerateAiGuide(enabled: boolean) {
-    generateAiGuide.value = enabled
-    saveGenerateAiGuide(commonConfig.value, enabled)
-    markChanged([affectedCommon()])
   }
 
   // ===== Initial Data Actions (extracted) =====
@@ -1101,8 +1087,6 @@ export const useEditorStore = defineStore('editor', () => {
     selectedTableIdx,
     settingsTab,
     projectOpened,
-    generateAiGuide,
-    setGenerateAiGuide,
     toastMsg,
     toastVisible,
     showAddFieldModal,

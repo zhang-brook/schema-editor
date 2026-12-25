@@ -13,12 +13,11 @@ import DdlOptionsPanel from './sections/DdlOptionsPanel.vue'
 import InitialDataOptionsPanel from './sections/InitialDataOptionsPanel.vue'
 import TypeCasePanel from './sections/TypeCasePanel.vue'
 import GlobalPrePostSqlPanel from './sections/GlobalPrePostSqlPanel.vue'
-import AiGuidePanel from './sections/AiGuidePanel.vue'
 
 const store = useEditorStore()
 const { t } = useI18n()
 
-const subTabs = ['project', 'general', 'dialect', 'model'] as const
+const subTabs = ['project', 'general', 'dialect'] as const
 type SubTab = (typeof subTabs)[number]
 
 const activeSubTab = ref<SubTab>('general')
@@ -62,7 +61,7 @@ const subTabOptions = computed(() =>
     </template>
 
     <!-- Dialect configuration -->
-    <template v-else-if="activeSubTab === 'dialect'">
+    <template v-else>
       <div class="pcfg-group">
         <div class="pcfg-group-title">{{ $t('settings.groups.dialect') }}</div>
         <DialectConfigPanel />
@@ -74,14 +73,6 @@ const subTabOptions = computed(() =>
         <InitialDataOptionsPanel />
         <TypeCasePanel />
         <GlobalPrePostSqlPanel />
-      </div>
-    </template>
-
-    <!-- LLM -->
-    <template v-else>
-      <div class="pcfg-group">
-        <div class="pcfg-group-title">{{ $t('settings.groups.aiPrompt') }}</div>
-        <AiGuidePanel />
       </div>
     </template>
   </div>

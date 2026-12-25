@@ -3,7 +3,6 @@ import type { Table } from '../../types/schema'
 import { affectedCommon, affectedDatabase, affectedInitialData, affectedSchema, affectedSql, affectedTable } from '../history/command'
 import { DIALECT_GENERATORS } from '../../utils/sql-generator'
 import { ALL_SQL_DIALECTS, fmtPrePostSql, getGlobalPostSql, getGlobalPreSql } from '../../utils/sql-generator/shared'
-import { AI_GUIDE_FILE } from '../../utils/ai-guide'
 import { SaveCoordinator, type FileChange } from './save-coordinator'
 import { affectedSourceChanges, databasePath, fullSourceChanges, generatedFileChanges, jsonContent, projectOutputPaths, projectSourceFiles, schemaDirectory, tableDirectory, type ProjectDocuments } from './project-documents'
 
@@ -25,7 +24,7 @@ function fixture(): ProjectDocuments {
         mysql: { database: {}, table: { mysql_engine: 'InnoDB', mysql_charset: 'utf8mb4', mysql_collation: 'utf8mb4_bin' }, pre_sql: 'SELECT 1', post_sql: 'SELECT 2' },
         postgresql: { quote_identifiers: true },
       },
-      common_used_fields: {}, generate_ai_guide: false, schema_order: ['stale'],
+      common_used_fields: {}, schema_order: ['stale'],
     },
     schemas: [{ schema: 'app', tables: [table('users'), table('roles')] }, { schema: 'audit', tables: [table('events')] }],
     initialData: new Map([['app/users', { rows: [{ data: { id: 1 } }] }]]),
@@ -291,24 +290,19 @@ describe('derived document invalidation', () => {
     expect(outputs.get('output/mysql/__all__.sql')).toBe(previous.get('output/mysql/__all__.sql'))
   })
 
-  it('manual save generates missing files and follows the AI guide switch', () => {
+  it('manual save generates missing derived files and only writes output paths', () => {
     const project = fixture()
-    project.common!.generate_ai_guide = true
     const outputs = asMap(generatedFileChanges(project, [], new Map(), 'manual'))
-    expect(outputs.get(AI_GUIDE_FILE)).toContain('JSON')
     expect(outputs.get('output/mysql/app.sql')).toBeTypeOf('string')
-    project.common!.generate_ai_guide = false
-    expect(asMap(generatedFileChanges(project, ['common.json'], new Map(), 'auto')).get(AI_GUIDE_FILE)).toBeNull()
-    delete project.common!.generate_ai_guide
-    expect(asMap(generatedFileChanges(project, [], new Map(), 'manual')).get(AI_GUIDE_FILE)).toBeNull()
+    expect(outputs.get('output/mysql/__all__.sql')).toBeTypeOf('string')
+    expect([...outputs.keys()].every(path => path.startsWith('output/'))).toBe(true)
   })
 
   it('lists only owned generated paths for initial loading', () => {
     const project = fixture()
-    expect(projectOutputPaths(project)).toHaveLength(16)
-    expect(projectOutputPaths(project)).toContain(AI_GUIDE_FILE)
+    expect(projectOutputPaths(project)).toHaveLength(15)
     expect(projectOutputPaths(project)).toContain('output/mysql/__all__.sql')
-    expect(new Set(projectOutputPaths(project)).size).toBe(16)
+    expect(new Set(projectOutputPaths(project)).size).toBe(15)
   })
 
   it('coordinator suppresses unchanged generated output and unrelated JSON writes', async () => {

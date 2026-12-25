@@ -5,7 +5,6 @@ import { COMMON_FILE, CURRENT_STRUCT_VERSION, ENVIRONMENTS_DIR, INITIAL_DATA_FIL
 import type { BrowserWorkspaceWriter } from './browser-workspace'
 import { SaveCoordinator, type AutoSaveOptions, type FileChange, type SaveState, type StagedChange, type WorkspaceWriter } from './save-coordinator'
 import { affectedSourceChanges, databasePath, fullSourceChanges, generatedFileChanges, projectOutputPaths, projectSourceFiles, schemaDirectory, schemaPrefix, tableDirectory, type ProjectDocuments } from './project-documents'
-import { AI_GUIDE_FILE } from '../../utils/ai-guide'
 import type { AffectedFile } from '../history/command'
 
 export function createDefaultCommonConfig(): CommonConfig {
@@ -16,7 +15,7 @@ export function createDefaultCommonConfig(): CommonConfig {
       postgresql: { quote_identifiers: true },
       sqlite: { quote_identifiers: true },
     },
-    common_used_fields: {}, type_case: 'keep', generate_ai_guide: false, initial_data_insert_mode: 'insert',
+    common_used_fields: {}, type_case: 'keep', initial_data_insert_mode: 'insert',
   }
 }
 
@@ -128,8 +127,8 @@ export function createWorkspaceSession(options: {
     initialFiles: options.files,
     autoSave: options.autoSave,
     onStateChange: options.onStateChange,
-    // Project documents and derived files (SQL and AI guide under output/) are auto-written under separate switches
-    classify: path => path.startsWith(`${OUTPUT_DIR}/`) || path === AI_GUIDE_FILE ? 'outputs' : 'docs',
+    // Project documents and derived files (SQL under output/) are auto-written under separate switches
+    classify: path => path.startsWith(`${OUTPUT_DIR}/`) ? 'outputs' : 'docs',
     prepare: (changed, mode): FileChange[] => generatedFileChanges(options.project(), changed, coordinator.files, mode),
   })
   return {

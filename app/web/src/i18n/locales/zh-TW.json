@@ -204,21 +204,17 @@
     "subTabs": {
       "project": "專案資訊",
       "general": "全域設定",
-      "dialect": "方言與偏好",
-      "model": "大模型"
+      "dialect": "方言與偏好"
     },
     "groups": {
       "commonFields": "通用欄位",
       "unifiedTypes": "統一類型",
       "logicalDelete": "邏輯刪除",
       "dialect": "方言設定",
-      "generatePrefs": "生成偏好",
-      "aiPrompt": "AI 提示詞"
+      "generatePrefs": "生成偏好"
     },
     "structureEmpty": "請從上方「新增 Schema」開始，或點擊左側 Schema 下的表進行編輯",
-    "resizeHint": "拖動可調整左側選單寬度",
-    "aiGuide": "產生 AI JSON 結構指南",
-    "aiGuideHint": "開啟後，會在開啟的資料夾中寫入一份描述 JSON 結構的 markdown 檔案，協助 AI 工具正確修改這些 JSON。"
+    "resizeHint": "拖動可調整左側選單寬度"
   },
   "commonConfig": {
     "databaseDefaults": "資料庫預設設定",

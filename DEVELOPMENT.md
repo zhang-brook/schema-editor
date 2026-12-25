@@ -51,7 +51,7 @@ app/
 │       │   │       ├── CommonUsedFieldsPanel.vue / UnifiedTypesPanel.vue
 │       │   │       ├── LogicalDeletePanel.vue   # Logical delete settings (deleted field / not-deleted predicate / MySQL strategy)
 │       │   │       ├── DialectConfigPanel.vue / DdlOptionsPanel.vue / TypeCasePanel.vue
-│       │   │       ├── GlobalPrePostSqlPanel.vue / AiGuidePanel.vue / ProjectInfoPanel.vue
+│       │   │       ├── GlobalPrePostSqlPanel.vue / ProjectInfoPanel.vue
 │       │   │       └── database-defaults/   # Database defaults (combined card + one sub-panel per dialect)
 │       │   └── structure/               # Structure design components
 │       │       ├── EditorSidebar.vue        # Left tree navigation: Schema > Table, with collapse/expand/drag
@@ -151,7 +151,6 @@ app/
     │           ├── table-comment-utils.ts   # Table comment helpers
     │           ├── logical-delete.ts        # Logical delete resolution (project config + index overrides → per-dialect form)
     │           ├── unified-types.ts         # Unified types shared across modules
-    │           ├── ai-guide/                # AI structure guide Markdown generation
     │           ├── structure-migrations/    # Project structure migration chain (v0.0 → v1.0, registry-driven)
     │           ├── sql-generator/
     │           │   ├── shared.ts        # Shared SQL generation logic
@@ -197,7 +196,7 @@ The working directory can be replaced by a branch subdirectory: `workspace/git/`
 ### Core design
 
 1. **Composable store**: `stores/editor.ts` holds state and composes 5 action factories (CRUD / common config / initial data / SQL import / versions; CRUD is further split into schema / table / field / index modules), so components only use a single `useEditorStore()`
-2. **Command-pattern undo/redo + on-demand persistence**: every change produces a command (apply / revert / affectedFiles). After execution, the set of affected files is passed to the workspace session; `project-documents.ts` expands it into the documents that actually need writing (including derived SQL), and `save-coordinator.ts` debounces and writes only files whose content really changed. Writes are split into two groups, "project documents" and "derived files" (SQL under `output/`, AI guide), and derived writes depend on project-document writes (enabling Sync SQL also enables project-file saving) so `output/` never runs ahead of the JSON. Groups with automatic writes disabled remain pending and are written in one batch by the "Save" button, with unsaved-change indicators and a leave guard
+2. **Command-pattern undo/redo + on-demand persistence**: every change produces a command (apply / revert / affectedFiles). After execution, the set of affected files is passed to the workspace session; `project-documents.ts` expands it into the documents that actually need writing (including derived SQL), and `save-coordinator.ts` debounces and writes only files whose content really changed. Writes are split into two groups, "project documents" and "derived files" (SQL under `output/`), and derived writes depend on project-document writes (enabling Sync SQL also enables project-file saving) so `output/` never runs ahead of the JSON. Groups with automatic writes disabled remain pending and are written in one batch by the "Save" button, with unsaved-change indicators and a leave guard
 3. **Dialect override resolution**: field types, indexes, and other properties are read through `resolveDialectOverride` (dialect value → top-level property → default), producing MySQL / PostgreSQL / SQLite DDL
 4. **Replaceable writer**: local folders and Git branches share the same coordinator interface. The Git writer declares that it does not support auto-save; the coordinator therefore turns off both toggles and keeps changes in memory, and "Save" becomes "Commit": pending files are computed with the manual-save rules for preview in a dialog, then committed once after confirmation, without re-committing unchanged files. Before committing, the branch head is compared with the snapshot taken at load time and the commit is rejected on mismatch, so other people's pushes are never overwritten
 

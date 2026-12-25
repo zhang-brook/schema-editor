@@ -31,7 +31,7 @@ export interface SaveState {
 /**
  * File grouping: project documents and document-derived files are auto-written under separate switches.
  * - docs: the project's own documents such as common.json / current/… / versions/…
- * - outputs: derived artifacts such as the SQL and AI guide under output/
+ * - outputs: derived artifacts such as the SQL under output/
  */
 export type SaveGroup = 'docs' | 'outputs'
 

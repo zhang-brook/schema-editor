@@ -204,21 +204,17 @@
     "subTabs": {
       "project": "Project Info",
       "general": "General Config",
-      "dialect": "Dialect & Preferences",
-      "model": "LLM"
+      "dialect": "Dialect & Preferences"
     },
     "groups": {
       "commonFields": "Common Fields",
       "unifiedTypes": "Unified Types",
       "logicalDelete": "Logical Delete",
       "dialect": "Dialect Config",
-      "generatePrefs": "Generation Preferences",
-      "aiPrompt": "AI Prompts"
+      "generatePrefs": "Generation Preferences"
     },
     "structureEmpty": "Add a Schema from the top, or click a table under a Schema on the left to edit",
-    "resizeHint": "Drag to resize the left menu",
-    "aiGuide": "Generate AI JSON structure guide",
-    "aiGuideHint": "When enabled, a markdown file describing the JSON structure is written to the opened folder, helping AI tools edit these JSON files correctly."
+    "resizeHint": "Drag to resize the left menu"
   },
   "commonConfig": {
     "databaseDefaults": "Database Default Configuration",

@@ -6,7 +6,6 @@ import { buildCommonWriteData, buildSchemaWriteData, buildTableExportData } from
 import { buildInitialDataExport } from '../../utils/initial-data-io'
 import { DIALECT_GENERATORS } from '../../utils/sql-generator'
 import { ALL_SQL_DIALECTS, fmtPrePostSql, getGlobalPreSql, getGlobalPostSql } from '../../utils/sql-generator/shared'
-import { AI_GUIDE_FILE, generateAiGuideMarkdown, loadGenerateAiGuide } from '../../utils/ai-guide'
 
 export interface ProjectDocuments {
   common: CommonConfig | null
@@ -98,7 +97,7 @@ export function fullSourceChanges(project: ProjectDocuments, previous: ReadonlyM
   const files = projectSourceFiles(project)
   const changes: FileChange[] = [...files].map(([path, content]) => ({ path, content }))
   for (const path of previous.keys()) {
-    if (files.has(path) || path === AI_GUIDE_FILE || path.startsWith(`${OUTPUT_DIR}/`)) continue
+    if (files.has(path) || path.startsWith(`${OUTPUT_DIR}/`)) continue
     if (path === COMMON_FILE || path.startsWith(`${CURRENT_DIR}/`)) changes.push({ path, content: null })
   }
   return changes
@@ -108,7 +107,7 @@ export function projectOutputPaths(project: ProjectDocuments): string[] {
   return ALL_SQL_DIALECTS.flatMap(dialect => [
     ...project.schemas.map(schema => `${OUTPUT_DIR}/${dialect}/${sanitizeName(schema.schema)}.sql`),
     ...['__all_schemas__', '__initial_data__', '__all__'].map(name => `${OUTPUT_DIR}/${dialect}/${name}.sql`),
-  ]).concat(AI_GUIDE_FILE)
+  ])
 }
 
 export function generatedFileChanges(project: ProjectDocuments, changedPaths: readonly string[], previous: ReadonlyMap<string, string>, mode: SaveMode): FileChange[] {
@@ -160,9 +159,6 @@ export function generatedFileChanges(project: ProjectDocuments, changedPaths: re
     for (const path of previous.keys()) {
       if (path.startsWith(`${OUTPUT_DIR}/`) && !validPaths.has(path)) changes.set(path, null)
     }
-  }
-  if (all || changedPaths.includes(AI_GUIDE_FILE)) {
-    changes.set(AI_GUIDE_FILE, loadGenerateAiGuide(project.common) ? generateAiGuideMarkdown() : null)
   }
   return [...changes].map(([path, content]) => ({ path, content }))
 }

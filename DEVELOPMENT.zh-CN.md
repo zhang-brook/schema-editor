@@ -51,7 +51,7 @@ app/
 │       │   │       ├── CommonUsedFieldsPanel.vue / UnifiedTypesPanel.vue
 │       │   │       ├── LogicalDeletePanel.vue   # 逻辑删除配置（删除字段 / 未删除谓词 / MySQL 策略）
 │       │   │       ├── DialectConfigPanel.vue / DdlOptionsPanel.vue / TypeCasePanel.vue
-│       │   │       ├── GlobalPrePostSqlPanel.vue / AiGuidePanel.vue / ProjectInfoPanel.vue
+│       │   │       ├── GlobalPrePostSqlPanel.vue / ProjectInfoPanel.vue
 │       │   │       └── database-defaults/   # 数据库默认配置（合体卡片 + 三方言子面板）
 │       │   └── structure/               # 库结构设计相关组件
 │       │       ├── EditorSidebar.vue        # 左侧树形导航：Schema > Table，支持折叠/展开/拖拽
@@ -151,7 +151,6 @@ app/
     │           ├── table-comment-utils.ts   # 表注释工具
     │           ├── logical-delete.ts        # 逻辑删除解析（项目级配置 + 索引级覆盖 → 各方言落地形式）
     │           ├── unified-types.ts         # 跨模块共用的统一类型
-    │           ├── ai-guide/                # AI 结构指南 Markdown 生成
     │           ├── structure-migrations/    # 项目结构迁移链（v0.0 → v1.0，注册表驱动）
     │           ├── sql-generator/
     │           │   ├── shared.ts        # SQL 生成公共逻辑
@@ -197,7 +196,7 @@ app/
 ### 核心设计
 
 1. **组合式 Store**：`stores/editor.ts` 持有状态并组合 5 个 action 工厂（crud / 公共配置 / 初始数据 / 导入 SQL / 版本；crud 内部再拆为 schema / table / field / index 四个模块），组件只面对单一 `useEditorStore()`
-2. **命令模式 undo/redo + 按需落盘**：每次改动生成一个命令（apply / revert / affectedFiles）；命令执行后把受影响文件集合交给工作区会话，由 `project-documents.ts` 展开成真正需要写入的文档集合（含派生 SQL），`save-coordinator.ts` 防抖后只写内容确有变化的文件。写入按「项目文档」与「派生文件（output/ 下的 SQL、AI 指南）」两组分别开关，且派生写入依赖项目文档写入（勾选同步保存 SQL 会连带开启项目文件保存），避免 `output/` 领先于 JSON；未启用自动写入的组保持待保存状态，由「保存」按钮整批写入，并有未保存提醒与离开保护
+2. **命令模式 undo/redo + 按需落盘**：每次改动生成一个命令（apply / revert / affectedFiles）；命令执行后把受影响文件集合交给工作区会话，由 `project-documents.ts` 展开成真正需要写入的文档集合（含派生 SQL），`save-coordinator.ts` 防抖后只写内容确有变化的文件。写入按「项目文档」与「派生文件（output/ 下的 SQL）」两组分别开关，且派生写入依赖项目文档写入（勾选同步保存 SQL 会连带开启项目文件保存），避免 `output/` 领先于 JSON；未启用自动写入的组保持待保存状态，由「保存」按钮整批写入，并有未保存提醒与离开保护
 3. **方言覆盖解析**：字段类型、索引等属性统一经 `resolveDialectOverride` 读取（方言值 → 顶层同名属性 → 默认值），生成 MySQL / PostgreSQL / SQLite 三种 DDL
 4. **写入器可替换**：本地文件夹与 Git 分支共用同一个协调器接口。Git 写入器声明不支持自动保存，协调器据此关掉两组开关、把改动留在内存，「保存」升级为「提交」：先按手动保存的口径算出待提交文件供弹窗预览，确认后一次 commit，内容未变化的文件不会重复提交；提交前比对分支头，与加载时的快照不一致就拒绝，避免盖掉他人推送
 

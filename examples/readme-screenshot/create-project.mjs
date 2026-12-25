@@ -265,7 +265,6 @@ const common = {
   },
   common_used_fields: {},
   type_case: 'keep',
-  generate_ai_guide: false,
   initial_data_insert_mode: 'insert',
 }
 

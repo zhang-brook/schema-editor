@@ -119,7 +119,7 @@ function fixture() {
     { schema: 'audit', tables: [makeTable('z_log'), makeTable('a_log')], pre_sql: { postgresql: 'SELECT 7;' }, post_sql: { sqlite: 'SELECT 8;' } },
   ]
   const common: CommonConfig = {
-    struct_version: CURRENT_STRUCT_VERSION, project_name: 'roundtrip', generate_ai_guide: false,
+    struct_version: CURRENT_STRUCT_VERSION, project_name: 'roundtrip',
     default_config: {
       mysql: { database: {}, table: { mysql_engine: 'InnoDB', mysql_charset: 'utf8mb4', mysql_collation: 'utf8mb4_bin' } },
       postgresql: { quote_identifiers: false },

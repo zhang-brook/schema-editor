@@ -10,7 +10,6 @@
       "types": "./src/index.ts",
       "default": "./src/index.ts"
     },
-    "./utils/ai-guide": "./src/utils/ai-guide/index.ts",
     "./utils/sql-generator": "./src/utils/sql-generator/index.ts",
     "./utils/sql-parser": "./src/utils/sql-parser/index.ts",
     "./utils/structure-migrations": "./src/utils/structure-migrations/index.ts",

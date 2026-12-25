@@ -313,6 +313,8 @@ importers:
 
   packages/bridge: {}
 
+  packages/cli: {}
+
   packages/core:
     dependencies:
       nanoid:

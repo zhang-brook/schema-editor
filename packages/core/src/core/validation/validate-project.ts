@@ -325,7 +325,9 @@ export function validateProject(project: ProjectDocuments): ValidationIssue[] {
   const schemas = asArray(project.schemas)
 
   // ===== common.json =====
-  if (common) {
+  if (common && !isRecord(common)) {
+    issues.push({ severity: 'error', code: 'invalid-type', file: COMMON_FILE, pointer: '', message: 'expected object, got ' + (Array.isArray(common) ? 'array' : typeof common) })
+  } else if (common) {
     // schema_order lives in current/database.json; the in-memory config keeps it for ordering, so drop it here
     const { schema_order: _schemaOrder, ...commonDocument } = common
     validateDocument(commonSchema, COMMON_FILE, commonDocument, issues)

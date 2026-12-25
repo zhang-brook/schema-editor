@@ -1,0 +1,25 @@
+{
+  "name": "schema-editor-cli",
+  "version": "0.1.0",
+  "description": "Command-line interface for schema-editor projects: validate against the JSON Schema contract, generate SQL, print the JSON Schemas",
+  "author": "zhang-brook",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/zhang-brook/schema-editor",
+    "directory": "packages/cli"
+  },
+  "type": "module",
+  "bin": {
+    "schema-editor": "./dist/cli.mjs"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs"
+  }
+}

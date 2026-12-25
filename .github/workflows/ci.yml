@@ -31,3 +31,4 @@ jobs:
       - run: pnpm schema:check
       - run: pnpm test:unit run
       - run: pnpm build
+      - run: pnpm cli:build

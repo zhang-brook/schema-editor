@@ -13,6 +13,7 @@
     "./utils/sql-generator": "./src/utils/sql-generator/index.ts",
     "./utils/sql-parser": "./src/utils/sql-parser/index.ts",
     "./utils/structure-migrations": "./src/utils/structure-migrations/index.ts",
+    "./schema/*": "./schema/*",
     "./*": "./src/*.ts"
   },
   "dependencies": {

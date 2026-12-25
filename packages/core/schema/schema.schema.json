@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$comment": "GENERATED FILE — do not edit by hand. Run `pnpm schema:generate` to update.",
+  "title": "schema-editor project: current/schemas/<schema>/schema.json",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "type": "string"
+    },
+    "table_order": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "pre_sql": {
+      "$ref": "#/$defs/SqlStatements"
+    },
+    "post_sql": {
+      "$ref": "#/$defs/SqlStatements"
+    }
+  },
+  "required": [
+    "schema"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "SqlStatements": {
+      "description": "Pre/post SQL statements (configured per dialect)",
+      "type": "object",
+      "properties": {
+        "mysql": {
+          "type": "string"
+        },
+        "postgresql": {
+          "type": "string"
+        },
+        "sqlite": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

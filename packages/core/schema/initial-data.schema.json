@@ -1,0 +1,118 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$comment": "GENERATED FILE — do not edit by hand. Run `pnpm schema:generate` to update.",
+  "title": "schema-editor project: current/schemas/<schema>/<table>/initial-data.json",
+  "type": "object",
+  "properties": {
+    "rows": {
+      "description": "Row-inline data rows; undefined when the data section has not been initialized, [] for an empty table",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/InitialDataRow"
+      }
+    },
+    "insert_mode": {
+      "description": "INSERT generation mode; omitted means plain INSERT",
+      "type": "string",
+      "enum": [
+        "insert",
+        "ignore",
+        "overwrite"
+      ]
+    },
+    "pre_sql": {
+      "description": "Pre SQL (configured per dialect, generated before INSERT)",
+      "$ref": "#/$defs/SqlStatements"
+    },
+    "post_sql": {
+      "description": "Post SQL (configured per dialect, generated after INSERT)",
+      "$ref": "#/$defs/SqlStatements"
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "InitialDataRow": {
+      "description": "A single initial data row (row-inline structure).\nRow data and its comment/skip markers are grouped in the same object, eliminating the fragility of the old \"parallel arrays aligned by index\".",
+      "type": "object",
+      "properties": {
+        "data": {
+          "description": "Field data of the row",
+          "$ref": "#/$defs/JsonObject"
+        },
+        "field_comments": {
+          "description": "Field-level comments for this row (only fields with comments appear)",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "expr_fields": {
+          "description": "Fields marked as \"SQL expression\": the value is an arbitrary SQL expression, output verbatim without quotes when generating INSERT (e.g. CURRENT_TIMESTAMP()); only meaningful for string-type fields",
+          "type": "object",
+          "additionalProperties": {
+            "type": "boolean"
+          }
+        },
+        "is_skip": {
+          "description": "Whether to skip this row (when true, no INSERT statement is generated for this row; same meaning as the old skip_rows[i]===true)",
+          "type": "boolean"
+        },
+        "row_comment": {
+          "description": "Row-level comment (optional)",
+          "type": "string"
+        }
+      },
+      "required": [
+        "data"
+      ],
+      "additionalProperties": false
+    },
+    "JsonObject": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/JsonValue"
+      }
+    },
+    "JsonValue": {
+      "description": "Value domain for initial data cells and field defaults: JSON scalars, or already-parsed nested structures.\nNested levels are not modeled layer by layer; values read from disk are all held as unknown and narrowed where used.",
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "object",
+          "additionalProperties": {}
+        },
+        {
+          "type": "array",
+          "items": {}
+        },
+        {
+          "type": "boolean"
+        }
+      ]
+    },
+    "SqlStatements": {
+      "description": "Pre/post SQL statements (configured per dialect)",
+      "type": "object",
+      "properties": {
+        "mysql": {
+          "type": "string"
+        },
+        "postgresql": {
+          "type": "string"
+        },
+        "sqlite": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

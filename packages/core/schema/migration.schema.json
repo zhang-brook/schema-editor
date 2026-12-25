@@ -1,0 +1,246 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$comment": "GENERATED FILE — do not edit by hand. Run `pnpm schema:generate` to update.",
+  "title": "schema-editor project: migrations/<id>.json",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "from_version": {
+      "description": "Source version id (from)",
+      "type": "string"
+    },
+    "to_version": {
+      "description": "Target version id (to)",
+      "type": "string"
+    },
+    "renames": {
+      "description": "Rename facts confirmed for this migration, used for identity resolution",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/RenameEntry"
+      }
+    },
+    "steps": {
+      "description": "Ordered list of steps",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/MigrationStep"
+      }
+    },
+    "note": {
+      "description": "Migration note",
+      "type": "string"
+    },
+    "env_status": {
+      "description": "Execution status per environment, keyed by environment id",
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/EnvMigrationStatus"
+      }
+    },
+    "created_at": {
+      "type": "string"
+    },
+    "updated_at": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "name",
+    "from_version",
+    "to_version",
+    "renames",
+    "steps",
+    "created_at",
+    "updated_at"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "AutoDiffStep": {
+      "description": "auto_diff: generate DDL automatically from the structure diff between two versions (from→to); optionally limited to specific tables",
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "auto_diff"
+        },
+        "only_tables": {
+          "description": "Limit generation to the given tables (`schema/table` paths); all tables if omitted",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false
+    },
+    "ClearColumnStep": {
+      "description": "clear_column: clear a column while migrating old data (e.g. cleaning up old column data after a field rename)",
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "clear_column"
+        },
+        "schema": {
+          "type": "string"
+        },
+        "table": {
+          "type": "string"
+        },
+        "column": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "schema",
+        "table",
+        "column"
+      ],
+      "additionalProperties": false
+    },
+    "CustomSqlStep": {
+      "description": "custom_sql: fully custom DDL/DML fragment",
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "custom_sql"
+        },
+        "mysql": {
+          "type": "string"
+        },
+        "postgresql": {
+          "type": "string"
+        },
+        "sqlite": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false
+    },
+    "EnvMigrationStatus": {
+      "description": "Execution status and targeted notes of a migration in a given environment",
+      "type": "object",
+      "properties": {
+        "executed": {
+          "type": "boolean"
+        },
+        "executed_at": {
+          "type": "string"
+        },
+        "note": {
+          "description": "Notes for this environment (e.g. execution caveats, rollback procedure)",
+          "type": "string"
+        }
+      },
+      "required": [
+        "executed"
+      ],
+      "additionalProperties": false
+    },
+    "MigrationStep": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/AutoDiffStep"
+        },
+        {
+          "$ref": "#/$defs/ClearColumnStep"
+        },
+        {
+          "$ref": "#/$defs/SqlTransformStep"
+        },
+        {
+          "$ref": "#/$defs/CustomSqlStep"
+        }
+      ]
+    },
+    "RenameEntry": {
+      "description": "A single rename fact: within the scope covered by this migration, an object's path changed from `from` to `to`.\n\nUnlike persisted ids, this is a record of a process rather than an object attribute:\nit is not written into the structure definitions under current/, only accumulated on migration scripts.\nTo compute correspondence between any two versions, query the transitive closure over all historical migrations' renames.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/RenameKind"
+        },
+        "from": {
+          "description": "Source path",
+          "type": "string"
+        },
+        "to": {
+          "description": "Target path",
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/RenameSource"
+        },
+        "confidence": {
+          "description": "Confidence 0-1; always 1 for editor / manual, provided by the matcher for auto",
+          "type": "number"
+        }
+      },
+      "required": [
+        "kind",
+        "from",
+        "to",
+        "source"
+      ],
+      "additionalProperties": false
+    },
+    "RenameKind": {
+      "description": "Object kinds that can be tracked for renames",
+      "type": "string",
+      "enum": [
+        "schema",
+        "table",
+        "field",
+        "index"
+      ]
+    },
+    "RenameSource": {
+      "description": "Source of a rename record",
+      "type": "string",
+      "enum": [
+        "editor",
+        "auto",
+        "manual"
+      ]
+    },
+    "SqlTransformStep": {
+      "description": "sql_transform: apply SQL transformations to initial data (e.g. UPDATE/DELETE on the migrated data)",
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "sql_transform"
+        },
+        "mysql": {
+          "description": "Dialect-specific SQL; if a dialect is left empty, this step is not emitted for that dialect",
+          "type": "string"
+        },
+        "postgresql": {
+          "type": "string"
+        },
+        "sqlite": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

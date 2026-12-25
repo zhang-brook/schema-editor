@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$comment": "GENERATED FILE — do not edit by hand. Run `pnpm schema:generate` to update.",
+  "title": "schema-editor project: environments/<id>.json",
+  "type": "object",
+  "properties": {
+    "id": {
+      "description": "Environment id (e_xxx)",
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "version_id": {
+      "description": "Id of the version this environment is currently on",
+      "type": "string"
+    },
+    "note": {
+      "description": "Note",
+      "type": "string"
+    },
+    "created_at": {
+      "type": "string"
+    },
+    "updated_at": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "name",
+    "version_id",
+    "created_at",
+    "updated_at"
+  ],
+  "additionalProperties": false
+}

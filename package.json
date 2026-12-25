@@ -26,6 +26,8 @@
     "lint:eslint": "eslint . --fix --cache",
     "format": "oxfmt app/web/src/",
     "changelog": "node scripts/changelog.mjs",
+    "schema:generate": "node scripts/generate-json-schema.mjs",
+    "schema:check": "node scripts/generate-json-schema.mjs --check",
     "desktop:dev": "run-p dev desktop:start",
     "desktop:start": "pnpm -C app/desktop start",
     "desktop:build": "run-s desktop:build:renderer desktop:build:main",

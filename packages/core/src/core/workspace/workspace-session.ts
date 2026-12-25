@@ -1,4 +1,5 @@
-import type { CommonConfig, Schema, SqlStatements, Table } from '../../types/schema'
+import type { CommonConfig, Schema, Table } from '../../types/schema'
+import type { DatabaseDocument, SchemaDocument } from '../../types/documents'
 import { normalizeInitialData } from '../../utils/initial-data-io'
 import { DEFAULT_UNIFIED_TYPES } from '../../utils/unified-types'
 import { COMMON_FILE, CURRENT_STRUCT_VERSION, ENVIRONMENTS_DIR, INITIAL_DATA_FILE, MIGRATIONS_DIR, OUTPUT_DIR, VERSIONS_DIR } from './layout'
@@ -24,19 +25,6 @@ function parseObject<T extends object>(content: string, path: string): T {
   const value: unknown = JSON.parse(content)
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error(`Invalid project document: ${path}`)
   return value as T
-}
-
-/** current/database.json on disk */
-interface DatabaseDocument {
-  schema_order?: string[]
-}
-
-/** schema.json on disk: table definitions are spread across directories, this only holds metadata and ordering */
-interface SchemaDocument {
-  schema?: string
-  table_order?: string[]
-  pre_sql?: SqlStatements
-  post_sql?: SqlStatements
 }
 
 function sortByOrder<T>(items: T[], order: string[], name: (item: T) => string) {

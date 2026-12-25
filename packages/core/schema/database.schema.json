@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$comment": "GENERATED FILE — do not edit by hand. Run `pnpm schema:generate` to update.",
+  "title": "schema-editor project: current/database.json",
+  "type": "object",
+  "properties": {
+    "schema_order": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "additionalProperties": false
+}

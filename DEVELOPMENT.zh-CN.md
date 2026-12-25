@@ -108,10 +108,12 @@ app/
 └── packages/
     ├── core/                    # schema-editor-core：与 UI、与 Vue 运行时无关的领域核心，网页与桌面共用
     │   ├── package.json         # 源码直出（exports 指向 src/*.ts），宿主构建工具直接编译，无独立构建步骤
+    │   ├── schema/              # 由类型生成的 JSON Schema（勿手改，pnpm schema:generate 更新）
     │   └── src/
     │       ├── index.ts                 # 入口：转出领域类型；具体能力按子路径引用，如 schema-editor-core/utils/sql-generator
     │       ├── types/
-    │       │   └── schema.ts            # Schema 核心类型定义（Schema、Table、Field、Index 等）
+    │       │   ├── schema.ts            # Schema 核心类型定义（Schema、Table、Field、Index 等）
+    │       │   └── documents.ts         # 磁盘文档形态（JSON Schema 的类型来源）
     │       ├── core/                    # 核心领域层
     │       │   ├── ids.ts               # 唯一 id 生成（仅版本 / 迁移等存储实体使用）
     │       │   ├── history/
@@ -199,6 +201,7 @@ app/
 2. **命令模式 undo/redo + 按需落盘**：每次改动生成一个命令（apply / revert / affectedFiles）；命令执行后把受影响文件集合交给工作区会话，由 `project-documents.ts` 展开成真正需要写入的文档集合（含派生 SQL），`save-coordinator.ts` 防抖后只写内容确有变化的文件。写入按「项目文档」与「派生文件（output/ 下的 SQL）」两组分别开关，且派生写入依赖项目文档写入（勾选同步保存 SQL 会连带开启项目文件保存），避免 `output/` 领先于 JSON；未启用自动写入的组保持待保存状态，由「保存」按钮整批写入，并有未保存提醒与离开保护
 3. **方言覆盖解析**：字段类型、索引等属性统一经 `resolveDialectOverride` 读取（方言值 → 顶层同名属性 → 默认值），生成 MySQL / PostgreSQL / SQLite 三种 DDL
 4. **写入器可替换**：本地文件夹与 Git 分支共用同一个协调器接口。Git 写入器声明不支持自动保存，协调器据此关掉两组开关、把改动留在内存，「保存」升级为「提交」：先按手动保存的口径算出待提交文件供弹窗预览，确认后一次 commit，内容未变化的文件不会重复提交；提交前比对分支头，与加载时的快照不一致就拒绝，避免盖掉他人推送
+5. **结构规范单一来源**：磁盘文档形态定义在 `types/documents.ts` 与 `types/schema.ts`，JSON Schema（draft 2020-12）由 `pnpm schema:generate` 生成到 `packages/core/schema/`，CI 用 `pnpm schema:check` 检查是否过期
 
 ## 脚本
 
@@ -211,6 +214,8 @@ pnpm type-check    # 全仓类型检查（根配置 + packages/core + app/web + 
 pnpm lint          # 串行：oxlint → eslint（覆盖整个仓库）
 pnpm format        # oxfmt 格式化 app/web/src
 pnpm changelog     # 生成 CHANGELOG（版本号取自仓库根 package.json）
+pnpm schema:generate  # 从 TS 类型重新生成 packages/core/schema/*.schema.json
+pnpm schema:check     # 检查已提交的 JSON Schema 是否与类型一致（CI 使用）
 ```
 
 桌面端：

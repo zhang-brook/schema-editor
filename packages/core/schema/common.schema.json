@@ -1,0 +1,477 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$comment": "GENERATED FILE — do not edit by hand. Run `pnpm schema:generate` to update.",
+  "title": "schema-editor project: common.json",
+  "type": "object",
+  "properties": {
+    "struct_version": {
+      "type": "string"
+    },
+    "project_name": {
+      "description": "Project name: shown in the page title and top menu bar; falls back to the app default title when missing or empty",
+      "type": "string"
+    },
+    "project_description": {
+      "description": "Project description: only describes the purpose of the project; not involved in SQL generation",
+      "type": "string"
+    },
+    "enabled_dialects": {
+      "description": "SQL dialects enabled at the project level (multi-select).\nOnly enabled dialects appear in the dialect switch tabs everywhere and are used to generate the SQL under output/;\nwhen omitted (unconfigured or empty) all dialects are considered enabled, and at least one dialect is kept.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/SqlDialect"
+      }
+    },
+    "default_config": {
+      "$ref": "#/$defs/DefaultConfig"
+    },
+    "common_used_fields": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/Field"
+      }
+    },
+    "common_used_field_order": {
+      "description": "Maintains the display order of common_used_fields (bypassing JS object auto-sorting of purely numeric keys)",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "unified_types": {
+      "description": "Unified top-level type definitions — each top-level type maps to a concrete type per database dialect",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/UnifiedTypeDefinition"
+      }
+    },
+    "type_case": {
+      "description": "Field type case: keep=as-is, lowercase=all lowercase, uppercase=all uppercase, pascal=PascalCase",
+      "type": "string",
+      "enum": [
+        "keep",
+        "lowercase",
+        "uppercase",
+        "pascal"
+      ]
+    },
+    "initial_data_insert_mode": {
+      "description": "Default INSERT generation mode for initial data; tables without an explicit mode inherit this value",
+      "type": "string",
+      "enum": [
+        "insert",
+        "ignore",
+        "overwrite"
+      ]
+    },
+    "logical_delete": {
+      "description": "Project-level logical delete configuration: declares the logical delete field and unique index strategy; index level can override",
+      "$ref": "#/$defs/LogicalDeleteConfig"
+    }
+  },
+  "required": [
+    "default_config",
+    "common_used_fields"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "CommentOption": {
+      "description": "Field comment option meaning configuration entry.\nUsed to automatically append \"value-meaning\" enumerations after the field comment (e.g. 0-disabled, 1-enabled, default 1).\nvalue is the common value; mysql/postgresql/sqlite are optional dialect overrides (fall back to value when omitted).",
+      "type": "object",
+      "properties": {
+        "label": {
+          "description": "Option meaning label (e.g. \"enabled\")",
+          "type": "string"
+        },
+        "value": {
+          "description": "Common value (each dialect uses this value by default)",
+          "type": "string"
+        },
+        "mysql": {
+          "description": "MySQL dialect override value (uses value when omitted)",
+          "type": "string"
+        },
+        "postgresql": {
+          "description": "PostgreSQL dialect override value (uses value when omitted)",
+          "type": "string"
+        },
+        "sqlite": {
+          "description": "SQLite dialect override value (uses value when omitted)",
+          "type": "string"
+        }
+      },
+      "required": [
+        "label",
+        "value"
+      ],
+      "additionalProperties": false
+    },
+    "DefaultConfig": {
+      "type": "object",
+      "properties": {
+        "table_ddl_mode": {
+          "description": "DDL generation strategy: create=plain CREATE TABLE, drop_and_create=DROP+CREATE, create_if_not_exists=CREATE IF NOT EXISTS",
+          "type": "string",
+          "enum": [
+            "create",
+            "drop_and_create",
+            "create_if_not_exists"
+          ]
+        },
+        "mysql": {
+          "type": "object",
+          "properties": {
+            "database": {
+              "type": "object",
+              "additionalProperties": {}
+            },
+            "table": {
+              "type": "object",
+              "properties": {
+                "mysql_engine": {
+                  "type": "string"
+                },
+                "mysql_charset": {
+                  "type": "string"
+                },
+                "mysql_collation": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "mysql_engine",
+                "mysql_charset",
+                "mysql_collation"
+              ],
+              "additionalProperties": false
+            },
+            "pre_sql": {
+              "description": "Global pre SQL (MySQL dialect)",
+              "type": "string"
+            },
+            "post_sql": {
+              "description": "Global post SQL (MySQL dialect)",
+              "type": "string"
+            }
+          },
+          "required": [
+            "database",
+            "table"
+          ],
+          "additionalProperties": false
+        },
+        "postgresql": {
+          "type": "object",
+          "properties": {
+            "quote_identifiers": {
+              "type": "boolean"
+            },
+            "pre_sql": {
+              "description": "Global pre SQL (PostgreSQL dialect)",
+              "type": "string"
+            },
+            "post_sql": {
+              "description": "Global post SQL (PostgreSQL dialect)",
+              "type": "string"
+            }
+          },
+          "required": [
+            "quote_identifiers"
+          ],
+          "additionalProperties": false
+        },
+        "sqlite": {
+          "description": "SQLite dialect configuration.\nOptional: older common.json files do not contain this key; when missing, default behavior applies\n(quote_identifiers treated as true, no global pre/post SQL), and reading code must tolerate it with optional chaining.",
+          "type": "object",
+          "properties": {
+            "quote_identifiers": {
+              "description": "Whether to wrap table/column names in double quotes when generating SQL (SQLite supports single quotes and backticks; double quotes are the standard form)",
+              "type": "boolean"
+            },
+            "pre_sql": {
+              "description": "Global pre SQL (SQLite dialect)",
+              "type": "string"
+            },
+            "post_sql": {
+              "description": "Global post SQL (SQLite dialect)",
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "mysql",
+        "postgresql"
+      ],
+      "additionalProperties": false
+    },
+    "Field": {
+      "type": "object",
+      "properties": {
+        "field_name": {
+          "type": "string"
+        },
+        "use_common_used_fields": {
+          "type": "boolean"
+        },
+        "unified_type": {
+          "description": "Name of a type in CommonConfig.unified_types; when empty, falls back to free-text field_type",
+          "type": "string"
+        },
+        "field_type": {
+          "type": "string"
+        },
+        "field_length": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "number"
+            }
+          ]
+        },
+        "field_scale": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "number"
+            }
+          ]
+        },
+        "field_length_disabled": {
+          "description": "When checked, force skipping length output so the (N) part is not generated in SQL; meaningless field_length is removed automatically when saving",
+          "type": "boolean"
+        },
+        "field_scale_disabled": {
+          "description": "When checked, force skipping scale output; meaningless field_scale is removed automatically when saving",
+          "type": "boolean"
+        },
+        "not_null": {
+          "type": "boolean"
+        },
+        "primary_key": {
+          "type": "boolean"
+        },
+        "quote_default": {
+          "description": "Whether the default value needs quotes (overrides the unified_type setting; only effective for custom types)",
+          "type": "boolean"
+        },
+        "default": {
+          "$ref": "#/$defs/JsonValue"
+        },
+        "on_update_current_timestamp": {
+          "description": "MySQL: append `ON UPDATE CURRENT_TIMESTAMP[(n)]` (for \"last modified time\" fields); not emitted for other dialects",
+          "type": "boolean"
+        },
+        "on_update_current_timestamp_precision": {
+          "description": "Fractional-second precision of `ON UPDATE CURRENT_TIMESTAMP` (0-6).\nWhen empty, no parentheses are emitted (`ON UPDATE CURRENT_TIMESTAMP`); when numeric, `CURRENT_TIMESTAMP(n)` is emitted.",
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "number"
+            }
+          ]
+        },
+        "comment": {
+          "type": "string"
+        },
+        "comment_options_enabled": {
+          "description": "When checked, append option meanings automatically after the comment (generated from comment_options, varies by dialect)",
+          "type": "boolean"
+        },
+        "comment_options": {
+          "description": "List of comment option meaning configuration entries",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CommentOption"
+          }
+        },
+        "is_commented_out": {
+          "type": "boolean"
+        },
+        "mysql": {
+          "$ref": "#/$defs/FieldOverride"
+        },
+        "postgresql": {
+          "$ref": "#/$defs/FieldOverride"
+        },
+        "sqlite": {
+          "$ref": "#/$defs/FieldOverride"
+        }
+      },
+      "required": [
+        "field_name"
+      ],
+      "additionalProperties": false
+    },
+    "FieldOverride": {
+      "type": "object",
+      "properties": {
+        "field_type": {
+          "type": "string"
+        },
+        "field_length": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "number"
+            }
+          ]
+        },
+        "field_scale": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "number"
+            }
+          ]
+        },
+        "default": {
+          "$ref": "#/$defs/JsonValue"
+        }
+      },
+      "additionalProperties": false
+    },
+    "JsonValue": {
+      "description": "Value domain for initial data cells and field defaults: JSON scalars, or already-parsed nested structures.\nNested levels are not modeled layer by layer; values read from disk are all held as unknown and narrowed where used.",
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "object",
+          "additionalProperties": {}
+        },
+        {
+          "type": "array",
+          "items": {}
+        },
+        {
+          "type": "boolean"
+        }
+      ]
+    },
+    "LogicalDeleteConfig": {
+      "description": "Logical delete configuration: declares which field is the logical delete marker and how unique indexes avoid the problem of \"deleted rows still occupying uniqueness\".\n\nTwo levels:\n- Project level: `CommonConfig.logical_delete` (global default)\n- Index level: `Index.logical_delete` (overrides same-named keys at project level; falls back to project level when omitted)",
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "description": "Whether logical delete awareness is enabled; when disabled, active_only on indexes has no effect",
+          "type": "boolean"
+        },
+        "field": {
+          "description": "Logical delete field name; if the field does not exist in a table, that table's indexes degrade to plain unique indexes",
+          "type": "string"
+        },
+        "predicate": {
+          "description": "Predicate for \"not deleted\" (an incomplete WHERE condition, without the WHERE keyword).\nDerived from field when omitted: if the field name contains delete/del (or has timestamp semantics) → `<field> IS NULL`, otherwise → `<field> = 0`.",
+          "type": "string"
+        },
+        "mysql_strategy": {
+          "description": "MySQL implementation strategy (MySQL does not support partial indexes, so it must be worked around):\n- `functional`: functional index `((IF(<field> IS NULL, col, NULL)))`, requires MySQL 8.0.13+\n- `timestamp_union`: merge the logical delete column into the index columns; that column must be written with a different value on each delete (timestamp / primary key), compatible with 5.7",
+          "type": "string",
+          "enum": [
+            "functional",
+            "timestamp_union"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "SqlDialect": {
+      "type": "string",
+      "enum": [
+        "mysql",
+        "postgresql",
+        "sqlite"
+      ]
+    },
+    "UnifiedTypeDbMapping": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "length": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "number"
+            }
+          ]
+        },
+        "scale": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "number"
+            }
+          ]
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false
+    },
+    "UnifiedTypeDefinition": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "quote_default": {
+          "description": "Whether the default value needs to be wrapped in quotes (string types=true, number/bool types=false)",
+          "type": "boolean"
+        },
+        "default_input": {
+          "description": "Input component type for the default value (text=input box, boolean=TRUE/FALSE dropdown); defaults to text when omitted",
+          "type": "string",
+          "enum": [
+            "boolean",
+            "text"
+          ]
+        },
+        "mysql": {
+          "$ref": "#/$defs/UnifiedTypeDbMapping"
+        },
+        "postgresql": {
+          "$ref": "#/$defs/UnifiedTypeDbMapping"
+        },
+        "sqlite": {
+          "description": "SQLite dialect mapping.\nOptional: the unified_types in older common.json files do not contain this key; when missing it is treated as\n\"no type restriction\" (falls back to the field-level field_type), so parsing chains must tolerate undefined.",
+          "$ref": "#/$defs/UnifiedTypeDbMapping"
+        }
+      },
+      "required": [
+        "name",
+        "mysql",
+        "postgresql"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

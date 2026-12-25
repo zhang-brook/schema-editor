@@ -54,6 +54,23 @@ export const TABLE_FILE = 'table.json'
 /** initial-data.json inside the table directory (row-based initial data) */
 export const INITIAL_DATA_FILE = 'initial-data.json'
 
+/**
+ * On-disk identity of a schema / table name: NFC-normalized, case-insensitive form of the sanitized name.
+ * Two objects with the same disk identity would land in the same directory on case-insensitive file systems,
+ * so names must stay unique under this comparison.
+ */
+export function diskName(name: string): string {
+  return sanitizeName(name).normalize('NFC').toLowerCase()
+}
+
+/** Whether a schema / table name is safe to use as an on-disk directory name on every supported platform */
+export function validName(name: string): boolean {
+  const disk = sanitizeName(name)
+  return !!name && !!disk && !/[/\\<>:"|?*\p{Cc}]/u.test(name)
+    && !/[. ]$/.test(disk) && disk !== '.' && disk !== '..'
+    && !/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(disk)
+}
+
 // ===== File-name sanitization =====
 
 /**

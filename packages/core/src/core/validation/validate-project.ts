@@ -1,0 +1,368 @@
+import type { CommonConfig, Field } from '../../types/schema'
+import type { ProjectDocuments } from '../workspace/project-documents'
+import { databasePath, schemaDirectory, tableDirectory } from '../workspace/project-documents'
+import {
+  COMMON_FILE,
+  INITIAL_DATA_FILE,
+  SCHEMA_FILE,
+  TABLE_FILE,
+  diskName,
+  validName,
+} from '../workspace/layout'
+import { ALL_SQL_DIALECTS, resolveField, resolveFieldTypeForDialect, type SqlDialect } from '../../utils/sql-generator/shared'
+import { validateJsonSchema, type JsonSchema, type SchemaKeyword } from './json-schema'
+import commonSchemaJson from '../../../schema/common.schema.json'
+import databaseSchemaJson from '../../../schema/database.schema.json'
+import schemaSchemaJson from '../../../schema/schema.schema.json'
+import tableSchemaJson from '../../../schema/table.schema.json'
+import initialDataSchemaJson from '../../../schema/initial-data.schema.json'
+
+/** Severity of a validation issue */
+export type ValidationSeverity = 'error' | 'warning'
+
+/**
+ * One validation issue.
+ *
+ * `code` is the stable machine-readable identifier (part of the public contract for the CLI and for AI agents);
+ * `file` + `pointer` address the exact spot inside the on-disk project layout (RFC 6901 JSON Pointer, empty = document root).
+ */
+export interface ValidationIssue {
+  severity: ValidationSeverity
+  code: string
+  file: string
+  pointer: string
+  message: string
+}
+
+const commonSchema = commonSchemaJson as unknown as JsonSchema
+const databaseSchema = databaseSchemaJson as unknown as JsonSchema
+const schemaSchema = schemaSchemaJson as unknown as JsonSchema
+const tableSchema = tableSchemaJson as unknown as JsonSchema
+const initialDataSchema = initialDataSchemaJson as unknown as JsonSchema
+
+/** Map a JSON Schema keyword to its stable issue code */
+const KEYWORD_CODES: Record<SchemaKeyword, string> = {
+  type: 'invalid-type',
+  required: 'missing-property',
+  additionalProperties: 'unknown-property',
+  enum: 'invalid-enum-value',
+  const: 'invalid-const-value',
+  anyOf: 'invalid-shape',
+  minItems: 'too-few-items',
+  maxItems: 'too-many-items',
+}
+
+/** current/schemas/<schema>/schema.json view of an in-memory schema: keep every raw key, derive table_order from the table list */
+function schemaDocumentOf(schema: Record<string, unknown>): Record<string, unknown> {
+  const { tables, ...rest } = schema
+  return {
+    ...rest,
+    table_order: asArray(tables).map(table => (isRecord(table) ? table.name : undefined)),
+  }
+}
+
+/** Structural validation: every violation escalates as an error with a keyword-derived stable code */
+function validateDocument(schema: JsonSchema, file: string, value: unknown, issues: ValidationIssue[]): void {
+  for (const violation of validateJsonSchema(schema, value)) {
+    issues.push({
+      severity: 'error',
+      code: KEYWORD_CODES[violation.keyword],
+      file,
+      pointer: violation.pointer,
+      message: violation.message,
+    })
+  }
+}
+
+/** SQL dialects enabled at project level (same rule as SQL output: unset or empty means all dialects) */
+function enabledDialects(common: CommonConfig | null): SqlDialect[] {
+  const configured = common?.enabled_dialects
+  if (!Array.isArray(configured) || configured.length === 0) return ALL_SQL_DIALECTS
+  const enabled = ALL_SQL_DIALECTS.filter(dialect => configured.includes(dialect))
+  return enabled.length > 0 ? enabled : ALL_SQL_DIALECTS
+}
+
+/** Whether a value is a plain JSON object (defensive: documents may come from hand-edited or AI-written JSON) */
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+/** Effective index type for a dialect (dialect override first, then the top-level type); '' when not a string */
+function indexTypeFor(index: Record<string, unknown>, dialect: SqlDialect): string {
+  const override = isRecord(index[dialect]) ? index[dialect].type : undefined
+  const raw = override !== undefined ? override : index.type
+  return typeof raw === 'string' ? raw : ''
+}
+
+/** Defensive array read: returns the value only when it really is an array */
+function asArray<T = unknown>(value: unknown): T[] {
+  return Array.isArray(value) ? (value as T[]) : []
+}
+
+/**
+ * Check a schema / table name: non-empty, valid as a folder name, unique under on-disk identity.
+ * Parallel names that map to the same directory (case, NFC, sanitized characters) are reported on the later one.
+ */
+function checkObjectName(
+  name: unknown,
+  kind: 'schema' | 'table',
+  file: string,
+  pointer: string,
+  siblings: Map<string, string>,
+  issues: ValidationIssue[],
+): void {
+  const label = kind === 'schema' ? 'Schema' : 'Table'
+  if (typeof name !== 'string' || name === '') {
+    issues.push({ severity: 'error', code: 'empty-name', file, pointer, message: `${label} name must not be empty` })
+    return
+  }
+  if (!validName(name)) {
+    issues.push({
+      severity: 'error',
+      code: 'invalid-name',
+      file,
+      pointer,
+      message: `"${name}" is not a valid ${kind} name: it is used as a folder name, so it must not contain / \\ < > : " | ? * or control characters, end with a dot or space, or be a reserved device name`,
+    })
+  }
+  const disk = diskName(name)
+  if (!disk) return
+  const existing = siblings.get(disk)
+  if (existing !== undefined) {
+    const message = existing === name
+      ? `Duplicate ${kind} name "${name}"`
+      : `${label} name "${name}" collides with "${existing}": both map to the folder name "${disk}"`
+    issues.push({ severity: 'error', code: 'duplicate-name', file, pointer, message })
+    return
+  }
+  siblings.set(disk, name)
+}
+
+/** Semantic checks for a single table: names, fields, indexes and its initial data */
+function validateTable(
+  table: unknown,
+  tableFile: string,
+  tableDir: string,
+  common: CommonConfig | null,
+  dialects: SqlDialect[],
+  usedTableNames: Map<string, string>,
+  initialData: unknown,
+  issues: ValidationIssue[],
+): void {
+  if (!isRecord(table)) return
+  const tableName = typeof table.name === 'string' ? table.name : ''
+  const tableLabel = tableName || '(unnamed)'
+  checkObjectName(table.name, 'table', tableFile, '/name', usedTableNames, issues)
+
+  // ===== Fields =====
+  const fieldNames = new Set<string>()
+  const unifiedTypes = asArray<{ name?: unknown }>(common?.unified_types)
+  const commonFields = isRecord(common?.common_used_fields) ? common.common_used_fields : {}
+  asArray(table.fields).forEach((field, i) => {
+    if (!isRecord(field)) return
+    const pointer = `/fields/${i}`
+    const fieldName = typeof field.field_name === 'string' ? field.field_name : ''
+    if (!fieldName) {
+      issues.push({ severity: 'error', code: 'empty-name', file: tableFile, pointer: `${pointer}/field_name`, message: 'Field name must not be empty' })
+    } else if (fieldNames.has(fieldName)) {
+      issues.push({
+        severity: 'error',
+        code: 'duplicate-name',
+        file: tableFile,
+        pointer: `${pointer}/field_name`,
+        message: `Duplicate field name "${fieldName}" in table "${tableLabel}"`,
+      })
+    } else {
+      fieldNames.add(fieldName)
+    }
+
+    // Placeholder referencing a project-level common field
+    if (field.use_common_used_fields) {
+      if (!fieldName || !Object.hasOwn(commonFields, fieldName)) {
+        issues.push({
+          severity: 'error',
+          code: 'common-field-missing',
+          file: tableFile,
+          pointer: `${pointer}/field_name`,
+          message: `Field "${fieldName}" uses a common field that is not defined in common.json common_used_fields`,
+        })
+        return
+      }
+    }
+
+    const resolved = resolveField(field as unknown as Field, common)
+
+    // unified_type must name a type declared in common.json
+    if (!field.use_common_used_fields && typeof resolved.unified_type === 'string' && resolved.unified_type !== '') {
+      if (!unifiedTypes.some(ut => ut && ut.name === resolved.unified_type)) {
+        issues.push({
+          severity: 'warning',
+          code: 'unified-type-unknown',
+          file: tableFile,
+          pointer: `${pointer}/unified_type`,
+          message: `Unified type "${resolved.unified_type}" is not defined in common.json unified_types; the field falls back to its own field_type / dialect overrides`,
+        })
+      }
+    }
+
+    // Every enabled dialect must resolve to a non-empty SQL type
+    const missing = dialects.filter(dialect => !resolveFieldTypeForDialect(resolved, dialect, common).type)
+    if (missing.length > 0) {
+      issues.push({
+        severity: 'error',
+        code: 'field-type-missing',
+        file: tableFile,
+        pointer,
+        message: `Field "${fieldName || `#${i}`}" resolves to an empty type for: ${missing.join(', ')}. Set unified_type, field_type, or the per-dialect field_type`,
+      })
+    }
+  })
+
+  // ===== Indexes =====
+  const indexNames = new Set<string>()
+  asArray(table.indexes).forEach((index, j) => {
+    if (!isRecord(index)) return
+    const pointer = `/indexes/${j}`
+
+    // Index type: only "index" and "unique" are understood by every generator; anything else degrades to a plain index
+    const unknownTypes = [...new Set(
+      dialects.map(dialect => indexTypeFor(index, dialect)).filter(type => type !== 'index' && type !== 'unique'),
+    )]
+    if (unknownTypes.length > 0) {
+      issues.push({
+        severity: 'warning',
+        code: 'index-type-unknown',
+        file: tableFile,
+        pointer: `${pointer}/type`,
+        message: `Index type ${unknownTypes.map(type => `"${type}"`).join(', ')} is not supported (expected "index" or "unique"); it is generated as a normal index`,
+      })
+    }
+
+    // Index columns must reference existing fields
+    asArray(index.columns).forEach((column, k) => {
+      const columnName = isRecord(column) && typeof column.name === 'string' ? column.name : ''
+      if (!columnName) {
+        issues.push({ severity: 'error', code: 'empty-name', file: tableFile, pointer: `${pointer}/columns/${k}/name`, message: 'Index column name must not be empty' })
+        return
+      }
+      if (!fieldNames.has(columnName)) {
+        issues.push({
+          severity: 'error',
+          code: 'index-column-missing',
+          file: tableFile,
+          pointer: `${pointer}/columns/${k}/name`,
+          message: `Index column "${columnName}" does not match any field of table "${tableLabel}"`,
+        })
+      }
+    })
+
+    // Explicit index names must stay unique inside a table
+    if (!index.use_default_name && typeof index.name === 'string' && index.name !== '') {
+      if (indexNames.has(index.name)) {
+        issues.push({
+          severity: 'error',
+          code: 'duplicate-name',
+          file: tableFile,
+          pointer: `${pointer}/name`,
+          message: `Duplicate index name "${index.name}" in table "${tableLabel}"`,
+        })
+      } else {
+        indexNames.add(index.name)
+      }
+    }
+
+    // active_only only changes unique indexes
+    if (index.active_only === true) {
+      const plain = dialects.filter(dialect => indexTypeFor(index, dialect) !== 'unique')
+      if (plain.length > 0) {
+        issues.push({
+          severity: 'warning',
+          code: 'active-only-not-unique',
+          file: tableFile,
+          pointer: `${pointer}/active_only`,
+          message: `active_only only takes effect on unique indexes; this index is not unique for: ${plain.join(', ')}`,
+        })
+      }
+    }
+  })
+
+  // ===== Initial data =====
+  if (initialData === undefined || initialData === null) return
+  const initialFile = `${tableDir}/${INITIAL_DATA_FILE}`
+  validateDocument(initialDataSchema, initialFile, initialData, issues)
+  if (!isRecord(initialData)) return
+  // The INSERT generators only emit columns that exist as fields; extra keys in row.data are silently ignored
+  const unknownColumns = new Set<string>()
+  for (const row of asArray(initialData.rows)) {
+    const data = isRecord(row) ? row.data : undefined
+    if (!isRecord(data)) continue
+    for (const key of Object.keys(data)) {
+      if (!fieldNames.has(key)) unknownColumns.add(key)
+    }
+  }
+  for (const key of unknownColumns) {
+    issues.push({
+      severity: 'warning',
+      code: 'initial-data-field-unknown',
+      file: initialFile,
+      pointer: '/rows',
+      message: `Initial data column "${key}" does not match any field of table "${tableLabel}"; it is ignored when INSERT statements are generated`,
+    })
+  }
+}
+
+/**
+ * Validate a project's documents: structural validation against the generated JSON Schemas
+ * plus semantic checks that the schemas alone cannot express (name rules, cross references, type resolution).
+ *
+ * Pure and side-effect free: takes the in-memory project state (raw documents as edited, not serialized output),
+ * so unknown properties are still visible to the validator.
+ * Returns every issue found; an empty array means the project is valid.
+ */
+export function validateProject(project: ProjectDocuments): ValidationIssue[] {
+  const issues: ValidationIssue[] = []
+  const common = project.common
+  const schemas = asArray(project.schemas)
+
+  // ===== common.json =====
+  if (common) {
+    // schema_order lives in current/database.json; the in-memory config keeps it for ordering, so drop it here
+    const { schema_order: _schemaOrder, ...commonDocument } = common
+    validateDocument(commonSchema, COMMON_FILE, commonDocument, issues)
+  } else {
+    issues.push({ severity: 'error', code: 'missing-document', file: COMMON_FILE, pointer: '', message: `${COMMON_FILE} is missing` })
+  }
+
+  // ===== current/database.json =====
+  validateDocument(databaseSchema, databasePath, { schema_order: schemas.map(schema => (isRecord(schema) ? schema.schema : undefined)) }, issues)
+
+  const dialects = enabledDialects(common)
+  const usedSchemaNames = new Map<string, string>()
+
+  schemas.forEach(schema => {
+    if (!isRecord(schema)) return
+    const schemaName = typeof schema.schema === 'string' ? schema.schema : ''
+    const schemaDir = schemaDirectory(schemaName)
+    const schemaFile = `${schemaDir}/${SCHEMA_FILE}`
+    validateDocument(schemaSchema, schemaFile, schemaDocumentOf(schema), issues)
+    checkObjectName(schema.schema, 'schema', schemaFile, '/schema', usedSchemaNames, issues)
+
+    const usedTableNames = new Map<string, string>()
+    for (const table of asArray(schema.tables)) {
+      if (!isRecord(table)) continue
+      const tableName = typeof table.name === 'string' ? table.name : ''
+      const tableDir = tableDirectory(schemaName, tableName)
+      const tableFile = `${tableDir}/${TABLE_FILE}`
+      validateDocument(tableSchema, tableFile, table, issues)
+      const initialKey = `${schemaName}/${tableName}`
+      validateTable(table, tableFile, tableDir, common, dialects, usedTableNames, project.initialData.get(initialKey), issues)
+    }
+  })
+
+  return issues
+}
+
+/** Issues that must be fixed before SQL output can be trusted; warnings never block */
+export function validationErrors(issues: readonly ValidationIssue[]): ValidationIssue[] {
+  return issues.filter(issue => issue.severity === 'error')
+}

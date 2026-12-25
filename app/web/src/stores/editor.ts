@@ -26,6 +26,7 @@ import { normalizeSubdir, parseRepoUrl } from 'schema-editor-core/core/workspace
 import { connectGitWorkspace } from 'schema-editor-core/core/workspace/git/workspace'
 import { readGitToken, storeGitToken } from 'schema-editor-core/core/workspace/git/credentials'
 import { jsonContent } from 'schema-editor-core/core/workspace/project-documents'
+import { validateProject, type ValidationIssue } from 'schema-editor-core/core/validation'
 import { ALL_SQL_DIALECTS, type SqlDialect } from 'schema-editor-core/utils/sql-generator/shared'
 import type { UnifiedTypeDefinition } from 'schema-editor-core/types/schema'
 import type { ParsedTable, ParseMessage } from 'schema-editor-core/utils/sql-parser'
@@ -187,6 +188,14 @@ export const useEditorStore = defineStore('editor', () => {
   // ===== Project info (common.json): the name is shown in the page title and the top menu bar =====
   const projectName = computed(() => commonConfig.value?.project_name ?? '')
   const projectDescription = computed(() => commonConfig.value?.project_description ?? '')
+
+  // ===== Structure validation: lazily evaluated against the live in-memory project whenever a view reads it =====
+  const validationIssues = computed<ValidationIssue[]>(() => {
+    if (!projectOpened.value) return []
+    return validateProject({ common: commonConfig.value, schemas, initialData: initialDataMap })
+  })
+  const validationErrorCount = computed(() => validationIssues.value.filter(issue => issue.severity === 'error').length)
+  const validationWarningCount = computed(() => validationIssues.value.length - validationErrorCount.value)
 
   // One-shot request when the menu bar title is clicked: open "Project settings -> Project info"
   const projectInfoTabRequest = ref(false)
@@ -1116,6 +1125,9 @@ export const useEditorStore = defineStore('editor', () => {
     unifiedTypeMap,
     projectName,
     projectDescription,
+    validationIssues,
+    validationErrorCount,
+    validationWarningCount,
     currentInitialDataKey,
     currentInitialData,
 

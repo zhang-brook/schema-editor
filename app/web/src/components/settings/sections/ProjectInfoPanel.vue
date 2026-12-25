@@ -1,7 +1,13 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useEditorStore } from '@/stores/editor'
 
 const store = useEditorStore()
+
+/** Maximum number of validation issues rendered in the panel; the rest is summarized by count */
+const MAX_VISIBLE_ISSUES = 100
+const visibleIssues = computed(() => store.validationIssues.slice(0, MAX_VISIBLE_ISSUES))
+const hiddenIssueCount = computed(() => Math.max(0, store.validationIssues.length - MAX_VISIBLE_ISSUES))
 </script>
 
 <template>
@@ -35,6 +41,45 @@ const store = useEditorStore()
       </div>
     </div>
   </div>
+
+  <!-- Structure validation: checks the live project against the generated JSON Schemas and the semantic rules -->
+  <div class="section-card">
+    <div class="section-body">
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">{{ $t('commonConfig.validationTitle') }}</label>
+          <p v-if="store.validationIssues.length === 0" class="validation-ok">{{ $t('commonConfig.validationOk') }}</p>
+          <template v-else>
+            <p class="validation-summary">
+              <span v-if="store.validationErrorCount > 0" class="validation-count is-error">
+                {{ $t('commonConfig.validationErrorCount', { count: store.validationErrorCount }) }}
+              </span>
+              <span v-if="store.validationWarningCount > 0" class="validation-count is-warning">
+                {{ $t('commonConfig.validationWarningCount', { count: store.validationWarningCount }) }}
+              </span>
+            </p>
+            <ul class="validation-list">
+              <li
+                v-for="(issue, index) in visibleIssues"
+                :key="`${issue.file}:${issue.pointer}:${issue.code}:${index}`"
+                class="validation-item"
+                :class="`is-${issue.severity}`"
+              >
+                <div class="validation-item-head">
+                  <span class="validation-code">{{ issue.code }}</span>
+                  <span class="validation-location">{{ issue.file }}{{ issue.pointer ? `#${issue.pointer}` : '' }}</span>
+                </div>
+                <div class="validation-message">{{ issue.message }}</div>
+              </li>
+            </ul>
+            <p v-if="hiddenIssueCount > 0" class="form-hint">
+              {{ $t('commonConfig.validationMore', { count: hiddenIssueCount }) }}
+            </p>
+          </template>
+        </div>
+      </div>
+    </div>
+  </div>
 </template>
 
 <style scoped>
@@ -48,5 +93,94 @@ textarea.form-input {
   margin: 0;
   font-size: 11px;
   color: var(--fg-subtle);
+}
+
+.validation-ok {
+  margin: 0;
+  font-size: 12px;
+  color: var(--success);
+}
+
+.validation-summary {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 8px;
+  font-size: 12px;
+}
+
+.validation-count {
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-weight: 500;
+}
+
+.validation-count.is-error {
+  color: var(--danger);
+  background: var(--danger-subtle);
+  border: 1px solid var(--danger-border);
+}
+
+.validation-count.is-warning {
+  color: var(--warning);
+  background: var(--warning-subtle);
+  border: 1px solid var(--warning-border);
+}
+
+.validation-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 280px;
+  margin: 0;
+  padding: 0 4px 0 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.validation-item {
+  padding: 6px 8px;
+  border-left: 3px solid var(--fg-subtle);
+  border-radius: 4px;
+  background: var(--bg-subtle, rgba(127, 127, 127, 0.08));
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.validation-item.is-error {
+  border-left-color: var(--danger);
+}
+
+.validation-item.is-warning {
+  border-left-color: var(--warning);
+}
+
+.validation-item-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: baseline;
+}
+
+.validation-code {
+  font-weight: 600;
+}
+
+.validation-item.is-error .validation-code {
+  color: var(--danger);
+}
+
+.validation-item.is-warning .validation-code {
+  color: var(--warning);
+}
+
+.validation-location {
+  color: var(--fg-subtle);
+  word-break: break-all;
+}
+
+.validation-message {
+  margin-top: 2px;
+  color: var(--fg);
+  word-break: break-word;
 }
 </style>

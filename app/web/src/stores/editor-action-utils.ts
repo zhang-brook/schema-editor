@@ -1,8 +1,10 @@
 import { toRaw } from 'vue'
 import type { Field, Index, Table } from 'schema-editor-core/types/schema'
 import { affectedCommon, affectedSql, affectedTable, type AffectedFile } from 'schema-editor-core/core/history/command'
-import { sanitizeName } from 'schema-editor-core/core/workspace/layout'
+import { diskName, validName } from 'schema-editor-core/core/workspace/layout'
 import type { CrudDeps } from './editor-crud'
+
+export { diskName, validName }
 
 /** JSON-shaped values, including explicit undefined; never retain caller-owned patch data. */
 export function cloneValue<T>(value: T): T {
@@ -42,17 +44,6 @@ export function assignPatch<T extends object>(target: T, patch: Partial<T>) {
     if (patch[key] === undefined) delete target[key]
     else target[key] = cloneValue(patch[key])!
   }
-}
-
-export function diskName(name: string) {
-  return sanitizeName(name).normalize('NFC').toLowerCase()
-}
-
-export function validName(name: string): boolean {
-  const disk = sanitizeName(name)
-  return !!name && !!disk && !/[/\\<>:"|?*\p{Cc}]/u.test(name)
-    && !/[. ]$/.test(disk) && disk !== '.' && disk !== '..'
-    && !/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(disk)
 }
 
 export function uniqueName(base: string, names: string[]): string {

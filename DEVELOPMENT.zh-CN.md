@@ -119,7 +119,7 @@ app/
     │       │   ├── history/
     │       │   │   └── command.ts       # 命令模式 + 结构化 patch（undo/redo 底层）
     │       │   ├── workspace/           # 统一路径层与工作区读写
-    │       │   │   ├── layout.ts        # 路径常量 + CURRENT_STRUCT_VERSION + 文件名友好化
+    │       │   │   ├── layout.ts        # 路径常量 + CURRENT_STRUCT_VERSION + 文件名规则（sanitizeName / validName / diskName）
     │       │   │   ├── handles.ts       # File System Access API 原语封装
     │       │   │   ├── paths.ts         # 业务路径解析（新旧结构兼容）
     │       │   │   ├── serialization.ts # 内存态 → 磁盘文档的序列化（common / schema / table）
@@ -133,6 +133,9 @@ app/
     │       │   │   │   └── workspace.ts # GitWorkspaceWriter：不支持自动保存，分支头变动即拒绝提交
     │       │   │   ├── save-coordinator.ts  # 串行保存队列：脏文件追踪 + 防抖 + 手动整批保存
     │       │   │   └── workspace-session.ts # 工作区会话：加载项目、声明变更、手动保存
+    │       │   ├── validation/          # 结构 + 语义校验
+    │       │   │   ├── json-schema.ts   # 精简 JSON Schema 求值器（只支持生成器实际输出的关键字）
+    │       │   │   └── validate-project.ts # validateProject：结构校验 + 语义规则，输出稳定问题码
     │       │   └── version/             # 版本与迁移
     │       │       ├── types.ts         # 版本 / 迁移脚本类型定义
     │       │       ├── storage.ts       # versions/<id>.json 读写
@@ -202,6 +205,7 @@ app/
 3. **方言覆盖解析**：字段类型、索引等属性统一经 `resolveDialectOverride` 读取（方言值 → 顶层同名属性 → 默认值），生成 MySQL / PostgreSQL / SQLite 三种 DDL
 4. **写入器可替换**：本地文件夹与 Git 分支共用同一个协调器接口。Git 写入器声明不支持自动保存，协调器据此关掉两组开关、把改动留在内存，「保存」升级为「提交」：先按手动保存的口径算出待提交文件供弹窗预览，确认后一次 commit，内容未变化的文件不会重复提交；提交前比对分支头，与加载时的快照不一致就拒绝，避免盖掉他人推送
 5. **结构规范单一来源**：磁盘文档形态定义在 `types/documents.ts` 与 `types/schema.ts`，JSON Schema（draft 2020-12）由 `pnpm schema:generate` 生成到 `packages/core/schema/`，CI 用 `pnpm schema:check` 检查是否过期
+6. **结构校验**：`core/validation` 的 `validateProject(project)` 先按生成的 JSON Schema 逐文档做结构校验（`json-schema.ts` 是不引入依赖的精简求值器，只支持生成器实际输出的关键字，遇到其它关键字直接抛错，让 schema 漂移立刻暴露），再做 JSON Schema 表达不了的语义校验：目录名合法性与落盘冲突、字段 / 索引名重复、索引列引用不存在的字段、各方言类型解析、公共字段 / 统一类型引用、初始数据未知列等。每个问题带稳定 `code`、项目相对路径 `file`、RFC 6901 `pointer` 以及 `error` / `warning` 级别，网页端（设置 → 项目信息）与后续 CLI 共用同一份结果
 
 ## 脚本
 

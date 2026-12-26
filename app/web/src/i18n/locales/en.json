@@ -405,6 +405,7 @@
     "actions": "actions",
     "addIndex": "Add Index",
     "indexOverrides": "Index Overrides",
+    "whereTip": "Partial index condition (no WHERE keyword): only rows matching it are indexed. PostgreSQL / SQLite only",
     "comment": "Comment",
     "preComment": "Pre Comment",
     "typeSelect": "-- type --",

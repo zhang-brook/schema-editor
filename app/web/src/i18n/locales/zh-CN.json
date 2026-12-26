@@ -405,6 +405,7 @@
     "actions": "操作",
     "addIndex": "添加索引",
     "indexOverrides": "索引覆盖",
+    "whereTip": "部分索引条件（不写 WHERE 关键字），只索引满足条件的行；仅 PostgreSQL / SQLite",
     "comment": "备注",
     "preComment": "前置注释",
     "typeSelect": "-- 类型 --",

@@ -11,6 +11,7 @@ import type { SqlDialect } from 'schema-editor-core/utils/sql-generator/shared'
 import { getTableColumnNames } from 'schema-editor-core/utils/sql-generator/shared'
 import { resolveDialectOverride } from 'schema-editor-core/utils/dialect-resolver'
 import { buildMysqlActiveExpression, mergeLogicalDelete, resolveIndexLogicalDelete } from 'schema-editor-core/utils/logical-delete'
+import { resolveIndexWhere } from 'schema-editor-core/utils/index-where'
 import { isColumnDragging } from '@/utils/column-drag-flag'
 
 const store = useEditorStore()
@@ -118,6 +119,12 @@ function setLdOverride(index: Index, key: 'field' | 'predicate' | 'mysql_strateg
 function ldEffect(index: Index, dialect: SqlDialect): string {
   const table = store.currentTable
   if (!table) return '-'
+  // PostgreSQL / SQLite: the effective WHERE merges the explicit `where` predicate with the logical-delete predicate;
+  // show it whenever either one is present, otherwise fall through to the logical-delete status messages below
+  if (dialect !== 'mysql') {
+    const where = resolveIndexWhere(index, table, dialect, store.commonConfig)
+    if (where) return `WHERE ${where}`
+  }
   const cfg = mergeLogicalDelete(index, store.commonConfig)
   if (cfg.enabled !== true) return t('indexTable.ldNotEnabled')
   const field = (cfg.field ?? '').trim()
@@ -459,6 +466,7 @@ const overrideTypeOptions = computed(() => [
                             @update:model-value="store.setIndexOverrideValue(index, 'postgresql', 'type', $event)"
                           />
                           <input class="form-input" placeholder="name" :disabled="isDefaultName(index)" :value="overrideText(index, 'postgresql', 'name')" @input="store.setIndexOverrideValue(index, 'postgresql', 'name', ($event.target as HTMLInputElement).value)">
+                          <input class="form-input" placeholder="where" :title="$t('indexTable.whereTip') + (overrideText(index, 'postgresql', 'where') ? `：${overrideText(index, 'postgresql', 'where')}` : '')" :value="overrideText(index, 'postgresql', 'where')" @input="store.setIndexOverrideValue(index, 'postgresql', 'where', ($event.target as HTMLInputElement).value)">
                         </div>
                       </section>
                       <section class="dialect-card">
@@ -473,6 +481,7 @@ const overrideTypeOptions = computed(() => [
                             @update:model-value="store.setIndexOverrideValue(index, 'sqlite', 'type', $event)"
                           />
                           <input class="form-input" placeholder="name" :disabled="isDefaultName(index)" :value="overrideText(index, 'sqlite', 'name')" @input="store.setIndexOverrideValue(index, 'sqlite', 'name', ($event.target as HTMLInputElement).value)">
+                          <input class="form-input" placeholder="where" :title="$t('indexTable.whereTip') + (overrideText(index, 'sqlite', 'where') ? `：${overrideText(index, 'sqlite', 'where')}` : '')" :value="overrideText(index, 'sqlite', 'where')" @input="store.setIndexOverrideValue(index, 'sqlite', 'where', ($event.target as HTMLInputElement).value)">
                         </div>
                       </section>
                     </div>

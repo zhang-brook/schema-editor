@@ -480,6 +480,7 @@
     "copyTitle": "Copy SQL",
     "expand": "Show SQL preview",
     "collapse": "Hide SQL preview",
+    "wordWrap": "Auto wrap",
     "resizeHint": "Drag to resize"
   },
   "initialData": {

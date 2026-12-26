@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useEditorStore } from '@/stores/editor'
 import { useEnabledDialect } from '@/composables/useEnabledDialect'
@@ -43,6 +43,15 @@ const previewSql = computed(() => {
 
 const tokens = computed(() => tokenizeSql(previewSql.value))
 
+// Word wrap is opt-in: long statements scroll horizontally by default, wrapping is remembered per user
+const SQL_WRAP_KEY = 'schema-editor.sqlWrap'
+const wordWrap = ref(localStorage.getItem(SQL_WRAP_KEY) === '1')
+
+function toggleWordWrap() {
+  wordWrap.value = !wordWrap.value
+  localStorage.setItem(SQL_WRAP_KEY, wordWrap.value ? '1' : '0')
+}
+
 function copyToClipboard() {
   navigator.clipboard.writeText(previewSql.value).then(() => {
     store.showToast(t('toast.sqlCopied'))
@@ -77,6 +86,20 @@ function copyToClipboard() {
           <SegmentedSwitch v-model="activeDialect" :options="dialectOptions" />
           <button
             type="button"
+            class="btn-icon wrap-toggle"
+            :class="{ active: wordWrap }"
+            :title="$t('sqlPreview.wordWrap')"
+            :aria-label="$t('sqlPreview.wordWrap')"
+            :aria-pressed="wordWrap"
+            @click="toggleWordWrap"
+          >
+            <svg width="13" height="13" viewBox="0 0 14 14" aria-hidden="true">
+              <path d="M2 3.5h10M2 7h8.5a2.25 2.25 0 0 1 0 4.5H6.8m0 0 1.8-1.6M6.8 11.5l1.8 1.6M2 11.5h2.6"
+                fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </button>
+          <button
+            type="button"
             class="btn-icon"
             :title="$t('sqlPreview.copyTitle')"
             :aria-label="$t('sqlPreview.copy')"
@@ -99,7 +122,7 @@ function copyToClipboard() {
         </div>
       </header>
       <div class="dock-body">
-        <pre class="sql-code"><code><span v-for="(tok, i) in tokens" :key="i" :class="tok.kind === 'plain' ? undefined : `sql-${tok.kind}`">{{ tok.text }}</span></code></pre>
+        <pre class="sql-code" :class="{ 'is-wrap': wordWrap }"><code><span v-for="(tok, i) in tokens" :key="i" :class="tok.kind === 'plain' ? undefined : `sql-${tok.kind}`">{{ tok.text }}</span></code></pre>
       </div>
     </template>
   </aside>
@@ -182,6 +205,11 @@ function copyToClipboard() {
   margin-left: auto;
 }
 
+.wrap-toggle.active {
+  background: var(--accent-subtle);
+  color: var(--accent);
+}
+
 .dock-body {
   flex: 1;
   min-height: 0;
@@ -199,9 +227,18 @@ function copyToClipboard() {
   font-family: var(--font-mono);
   font-size: 12px;
   line-height: 1.65;
-  /* Long statements wrap inside the narrow dock instead of hiding behind horizontal scroll */
+  /* Default: no wrapping — long statements scroll horizontally inside the dock body */
+  white-space: pre;
+  overflow-wrap: normal;
+  width: max-content;
+  min-width: 100%;
+}
+
+/* Opt-in word wrap: long statements wrap inside the narrow dock */
+.sql-code.is-wrap {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+  width: auto;
 }
 
 /* Syntax colours come from the active theme's code tokens */

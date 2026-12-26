@@ -480,6 +480,7 @@
     "copyTitle": "複製 SQL",
     "expand": "展開 SQL 預覽",
     "collapse": "收起 SQL 預覽",
+    "wordWrap": "自動換行",
     "resizeHint": "拖曳調整寬度"
   },
   "initialData": {

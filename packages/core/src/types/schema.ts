@@ -315,6 +315,12 @@ export interface CommonConfig {
    * when omitted (unconfigured or empty) all dialects are considered enabled, and at least one dialect is kept.
    */
   enabled_dialects?: SqlDialect[]
+  /**
+   * Default dialect shown in dialect switchers (e.g. SQL preview panel tabs).
+   * Only affects the initially selected tab and does not change SQL generation;
+   * falls back to the first enabled dialect when unset or when the configured dialect is not enabled.
+   */
+  default_dialect?: SqlDialect
   default_config: DefaultConfig
   schema_order?: string[]
   common_used_fields: Record<string, Field>

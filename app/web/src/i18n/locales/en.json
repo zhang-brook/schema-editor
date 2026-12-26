@@ -50,6 +50,7 @@
     "editSqliteQuoteIdentifiers": "Edit SQLite Quote Identifiers",
     "editTableDdlMode": "Edit Table DDL Mode",
     "editTypeCase": "Edit Type Case",
+    "editDefaultDialect": "Edit Default Display Dialect",
     "editLogicalDelete": "Edit Logical Delete Config",
     "editProjectName": "Edit Project Name",
     "editProjectDescription": "Edit Project Description",
@@ -203,7 +204,9 @@
   "dialectConfig": {
     "title": "SQL Output Dialects",
     "hint": "Checked dialects appear in SQL previews and all dialect switchers, and their SQL is generated into the project's output/ directory. Unchecking a dialect deletes its generated SQL, while the dialect configs stored in JSON are preserved.",
-    "keepOne": "At least one dialect must be enabled"
+    "keepOne": "At least one dialect must be enabled",
+    "defaultLabel": "Default Display Dialect",
+    "defaultHint": "Dialect switchers such as the SQL preview select this dialect by default; falls back to the first enabled dialect when unset or when the selected dialect is disabled."
   },
   "settings": {
     "title": "Project Settings",

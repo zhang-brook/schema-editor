@@ -486,6 +486,20 @@ describe('common configuration commands', () => {
     expect(f.config().logical_delete).toEqual({ field: 'abc', predicate: 'id > 0' })
   })
 
+  it('sets the default display dialect as a common-only preference command', () => {
+    const f = fixture()
+    f.actions.setDefaultDialect('postgresql')
+    expect(f.config().default_dialect).toBe('postgresql')
+    expect(f.persist).toHaveBeenLastCalledWith([affectedCommon()])
+    f.manager.undo()
+    expect(f.config()).not.toHaveProperty('default_dialect')
+    f.manager.redo()
+    expect(f.config().default_dialect).toBe('postgresql')
+    f.config().enabled_dialects = ['mysql']
+    f.actions.setDefaultDialect('sqlite')
+    expect(f.config().default_dialect).toBe('postgresql')
+  })
+
   it('remaining setters restore raw optional values, never mark unrelated tables', () => {
     const f = fixture()
     const before = f.state()

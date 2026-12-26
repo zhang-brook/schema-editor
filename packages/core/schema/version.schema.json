@@ -114,6 +114,15 @@
             "$ref": "#/$defs/SqlDialect"
           }
         },
+        "default_dialect": {
+          "description": "Default dialect shown in dialect switchers (e.g. SQL preview panel tabs).\nOnly affects the initially selected tab and does not change SQL generation;\nfalls back to the first enabled dialect when unset or when the configured dialect is not enabled.",
+          "type": "string",
+          "enum": [
+            "mysql",
+            "postgresql",
+            "sqlite"
+          ]
+        },
         "default_config": {
           "$ref": "#/$defs/DefaultConfig"
         },

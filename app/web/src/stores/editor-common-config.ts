@@ -132,6 +132,12 @@ export function createCommonConfigActions(deps: CommonConfigDeps) {
     if (!commonConfig.value) return
     commit('history.editTypeCase', [propertyChange(config, 'type_case', val)])
   }
+  function setDefaultDialect(val: SqlDialect) {
+    if (!commonConfig.value) return
+    const enabled = config().enabled_dialects
+    if (enabled && enabled.length > 0 && !enabled.includes(val)) return
+    commit('history.editDefaultDialect', [propertyChange(config, 'default_dialect', val)], [affectedCommon()])
+  }
   function getGlobalInitialDataInsertMode(): InitialDataInsertMode {
     return commonConfig.value?.initial_data_insert_mode ?? 'insert'
   }
@@ -419,6 +425,7 @@ export function createCommonConfigActions(deps: CommonConfigDeps) {
     getCommonSqliteQuoteIdentifiers, setCommonSqliteQuoteIdentifiers,
     getTableDdlMode, setTableDdlMode, getLogicalDelete, setLogicalDelete,
     getCommonTypeCase, setCommonTypeCase,
+    setDefaultDialect,
     getGlobalInitialDataInsertMode, setGlobalInitialDataInsertMode,
     addCommonUsedField, deleteCommonUsedField, updateCommonUsedFieldName,
     updateCommonUsedField, setCommonUsedFieldOverrideValue, moveCommonUsedField, getOrderedCommonUsedFields,

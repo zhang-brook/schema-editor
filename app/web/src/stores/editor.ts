@@ -43,6 +43,7 @@ import type {
   Environment,
 } from 'schema-editor-core/core/version/types'
 import { confirmDialog, chooseDialog, alertDialog } from '@/composables/useConfirm'
+import { resolveDisplayDialect } from '@/utils/dialect'
 
 export const useEditorStore = defineStore('editor', () => {
   const { t } = useI18n()
@@ -225,6 +226,11 @@ export const useEditorStore = defineStore('editor', () => {
     return enabledDialects.value.includes(dialect)
   }
 
+  /** Default dialect selected in dialect switchers: configured default when enabled, otherwise the first enabled dialect */
+  const defaultDialect = computed<SqlDialect>(() =>
+    resolveDisplayDialect(enabledDialects.value, commonConfig.value?.default_dialect),
+  )
+
   /**
    * Toggle a dialect: write it to common.json and declare the affected files.
    * Unchecking deletes the generated SQL for that dialect under output/ (the dialect config in json is kept); at least one dialect must remain.
@@ -245,6 +251,9 @@ export const useEditorStore = defineStore('editor', () => {
       list.splice(idx, 1)
     }
     commonConfig.value.enabled_dialects = list
+    if (!enabled && commonConfig.value.default_dialect === dialect) {
+      delete commonConfig.value.default_dialect
+    }
     markChanged([affectedCommon()])
   }
 
@@ -1038,6 +1047,7 @@ export const useEditorStore = defineStore('editor', () => {
     setLogicalDelete,
     getCommonTypeCase,
     setCommonTypeCase,
+    setDefaultDialect,
     getGlobalInitialDataInsertMode,
     setGlobalInitialDataInsertMode,
     addCommonUsedField,
@@ -1133,6 +1143,7 @@ export const useEditorStore = defineStore('editor', () => {
 
     // Enabled SQL dialects
     enabledDialects,
+    defaultDialect,
     isDialectEnabled,
     setDialectEnabled,
 
@@ -1318,6 +1329,7 @@ export const useEditorStore = defineStore('editor', () => {
     setLogicalDelete,
     getCommonTypeCase,
     setCommonTypeCase,
+    setDefaultDialect,
     getGlobalInitialDataInsertMode,
     setGlobalInitialDataInsertMode,
 

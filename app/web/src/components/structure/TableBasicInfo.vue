@@ -28,19 +28,26 @@ async function onTableNameChange(event: Event) {
 }
 
 // ===== Partition table config (per dialect) =====
-const partitionDialect = ref<SqlDialect>('mysql')
 
 // Partitioning is supported only by MySQL / PostgreSQL, then filtered by the dialects enabled in the project
 const PARTITION_DIALECTS: SqlDialect[] = ['mysql', 'postgresql']
 const partitionDialects = computed(() =>
   store.enabledDialects.filter(d => PARTITION_DIALECTS.includes(d)),
 )
+const partitionDialect = ref<SqlDialect>(
+  partitionDialects.value.includes(store.defaultDialect) ? store.defaultDialect : partitionDialects.value[0] ?? 'mysql',
+)
 const partitionDialectOptions = computed(() => toDialectOptions(partitionDialects.value))
 
-// Fall back to the first available dialect when the current partition dialect is disabled
+// Follow the configured default display dialect when partitioning supports it
+watch(() => store.defaultDialect, (dialect) => {
+  if (partitionDialects.value.includes(dialect)) partitionDialect.value = dialect
+})
+
+// Fall back to the default display dialect (or the first available one) when the current partition dialect is disabled
 watch(partitionDialects, (list) => {
   if (list.length > 0 && !list.includes(partitionDialect.value)) {
-    partitionDialect.value = list[0]!
+    partitionDialect.value = list.includes(store.defaultDialect) ? store.defaultDialect : list[0]!
   }
 }, { immediate: true })
 

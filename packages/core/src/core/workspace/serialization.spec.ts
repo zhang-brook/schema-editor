@@ -273,7 +273,7 @@ describe('schema and common serialization', () => {
 
   it('common keeps all declared fields, only separating schema_order and clearing length/scale of common fields', () => {
     const source = freeze({
-      struct_version: '1.0', project_name: '', project_description: 'project', enabled_dialects: ['mysql', 'sqlite'],
+      struct_version: '1.0', project_name: '', project_description: 'project', enabled_dialects: ['mysql', 'sqlite'], default_dialect: 'sqlite',
       default_config: {
         mysql: { database: {}, table: { mysql_engine: 'InnoDB', mysql_charset: 'utf8mb4', mysql_collation: 'utf8mb4_bin' }, pre_sql: 'SELECT 1;', post_sql: '' },
         postgresql: { quote_identifiers: false }, sqlite: { quote_identifiers: false },

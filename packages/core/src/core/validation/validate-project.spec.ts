@@ -109,6 +109,16 @@ describe('validateProject — structural validation', () => {
     ])
   })
 
+  it('validates the default display dialect enum', () => {
+    const project = fixture()
+    project.common!.default_dialect = 'postgresql'
+    expect(validateProject(project)).toEqual([])
+    project.common!.default_dialect = 'oracle' as never
+    expect(find(validateProject(project), 'invalid-enum-value')).toEqual([
+      expect.objectContaining({ file: 'common.json', pointer: '/default_dialect' }),
+    ])
+  })
+
   it('flags missing required properties and type mismatches in table.json', () => {
     const project = fixture()
     delete (project.schemas[0]!.tables[0] as Partial<Table>).comment

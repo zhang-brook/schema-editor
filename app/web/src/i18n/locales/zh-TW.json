@@ -50,6 +50,7 @@
     "editSqliteQuoteIdentifiers": "編輯 SQLite 引號識別符",
     "editTableDdlMode": "編輯建表 DDL 模式",
     "editTypeCase": "編輯類型大小寫",
+    "editDefaultDialect": "編輯預設顯示方言",
     "editLogicalDelete": "編輯邏輯刪除配置",
     "editProjectName": "編輯專案名稱",
     "editProjectDescription": "編輯專案描述",
@@ -203,7 +204,9 @@
   "dialectConfig": {
     "title": "SQL 輸出方言",
     "hint": "勾選的方言會出現在 SQL 預覽與各處方言切換頁籤中，並在專案 output/ 目錄產生對應 SQL；取消勾選會刪除已產生的該方言 SQL，但 JSON 中記錄的方言設定會保留。",
-    "keepOne": "至少需要啟用一種方言"
+    "keepOne": "至少需要啟用一種方言",
+    "defaultLabel": "預設顯示方言",
+    "defaultHint": "SQL 預覽等處的方言切換預設選中該方言；未設定或所選方言被停用時回退到第一個已啟用方言。"
   },
   "settings": {
     "title": "專案設定",

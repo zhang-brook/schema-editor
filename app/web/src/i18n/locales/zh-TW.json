@@ -88,6 +88,7 @@
     "openGitRepo": "開啟 Git 倉庫…",
     "closeFolder": "關閉資料夾",
     "save": "儲存",
+    "saveAll": "儲存全部",
     "commit": "提交",
     "saveTitle": "將全部內容寫入本機檔案並重新產生 SQL（Ctrl+S）",
     "autoSave": "即時儲存",

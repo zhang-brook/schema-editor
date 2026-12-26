@@ -184,7 +184,7 @@ onUnmounted(() => {
         :disabled="store.saveState.saving"
         :title="$t('toolbar.saveTitle')"
         @click="store.saveProjectWithFeedback()"
-      >{{ store.gitRepo ? $t('toolbar.commit') : $t('toolbar.save') }}</AppButton>
+      >{{ store.gitRepo ? $t('toolbar.commit') : $t('toolbar.saveAll') }}</AppButton>
 
       <AppearancePopover />
 

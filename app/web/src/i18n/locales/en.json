@@ -88,6 +88,7 @@
     "openGitRepo": "Open Git Repository…",
     "closeFolder": "Close Folder",
     "save": "Save",
+    "saveAll": "Save all",
     "commit": "Commit",
     "saveTitle": "Write everything to disk and regenerate the SQL files (Ctrl+S)",
     "autoSave": "Auto-save",

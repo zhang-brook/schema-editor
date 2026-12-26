@@ -88,6 +88,7 @@
     "openGitRepo": "打开 Git 仓库…",
     "closeFolder": "关闭文件夹",
     "save": "保存",
+    "saveAll": "保存全部",
     "commit": "提交",
     "saveTitle": "将全部内容写入本地文件并重新生成 SQL（Ctrl+S）",
     "autoSave": "实时保存",

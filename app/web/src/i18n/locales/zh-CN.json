@@ -129,7 +129,7 @@
     "projectInfoHint": "项目名称 · 点击打开项目信息设置",
     "untitledProject": "未命名项目",
     "saveSettings": "保存设置",
-    "saveSettingsHint": "关闭实时保存后，改动留在内存，由「保存」(Ctrl+S) 写入磁盘；「同步保存 SQL」依赖实时保存。",
+    "saveSettingsHint": "关闭实时保存后，改动留在内存，由「保存全部」(Ctrl+S) 写入磁盘；「同步保存 SQL」依赖实时保存。",
     "themeSystemDesc": "浅色：{light} · 深色：{dark}",
     "themeNote": "每个主题就是一个 token 包，后续可像 VS Code 一样导入更多主题。",
     "navStructure": "结构",

@@ -1,6 +1,6 @@
 import type { CommentOption, Field, Index, Schema, Table } from 'schema-editor-core/types/schema'
 import type { SqlDialect } from 'schema-editor-core/utils/sql-generator/shared'
-import { resolveFieldTypeForDialect } from 'schema-editor-core/utils/sql-generator/shared'
+import { resolveField, resolveFieldTypeForDialect, resolveQuoteDefault } from 'schema-editor-core/utils/sql-generator/shared'
 import { affectedInitialData } from 'schema-editor-core/core/history/command'
 import { removeFieldReferences, renameFieldReferences, renameIndexColumns } from 'schema-editor-core/core/operations/field-references'
 import { parseFieldLengthInput } from 'schema-editor-core/utils/file-helpers'
@@ -12,7 +12,7 @@ export function createFieldActions(deps: CrudDeps, ctx: ActionContext) {
   const { schemas, commonConfig, executeCommand, showToast, t } = deps
   function isCommonField(field: Field) { return field.use_common_used_fields === true }
   function getResolvedField(field: Field): Field {
-    return isCommonField(field) ? commonConfig.value?.common_used_fields[field.field_name] ?? field : field
+    return resolveField(field, commonConfig.value)
   }
   function fieldKey(schema: Schema, table: Table, field: Field) { return `${schema.schema}-${table.name}-${field.field_name}` }
   function indexKey(schema: Schema, table: Table, index: Index, idx: number) { return `${schema.schema}-${table.name}-idx-${index.name || idx}` }
@@ -28,8 +28,7 @@ export function createFieldActions(deps: CrudDeps, ctx: ActionContext) {
     return [f.mysql, f.postgresql, f.sqlite].some(value => value && Object.keys(value).length > 0)
   }
   function quoteDefaultForField(field: Field) {
-    const f = getResolvedField(field)
-    return f.quote_default ?? commonConfig.value?.unified_types?.find(type => type.name === f.unified_type)?.quote_default ?? false
+    return resolveQuoteDefault(getResolvedField(field), commonConfig.value)
   }
   function currentSchemaNameOfField(field: Field) { return ctx.ownerTable(field)?.schema.schema ?? deps.currentSchema.value?.schema ?? '' }
 

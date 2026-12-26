@@ -1,4 +1,4 @@
-import type { CommonConfig, Field, Index, Table } from '../../types/schema'
+import type { CommonConfig, Field, Index, LogicalDeleteConfig, Table } from '../../types/schema'
 import type { ProjectDocuments } from '../workspace/project-documents'
 import { databasePath, schemaDirectory, tableDirectory } from '../workspace/project-documents'
 import {
@@ -10,7 +10,7 @@ import {
   validName,
 } from '../workspace/layout'
 import { ALL_SQL_DIALECTS, getTableColumnNames, resolveField, resolveFieldTypeForDialect, type SqlDialect } from '../../utils/sql-generator/shared'
-import { mergeLogicalDelete } from '../../utils/logical-delete'
+import { mergeLogicalDelete, resolveLogicalDeletePredicate } from '../../utils/logical-delete'
 import { withCommonDefaults } from '../workspace/normalization'
 import { validateJsonSchema, type JsonSchema, type SchemaKeyword } from './json-schema'
 import commonSchemaJson from '../../../schema/common.schema.json'
@@ -107,6 +107,51 @@ function indexTypeFor(index: Record<string, unknown>, dialect: SqlDialect): stri
 /** Defensive array read: returns the value only when it really is an array */
 function asArray<T = unknown>(value: unknown): T[] {
   return Array.isArray(value) ? (value as T[]) : []
+}
+
+/** Whether an SQL snippet references the given identifier as a whole word (not as part of a longer name) */
+function mentionsField(sql: string, field: string): boolean {
+  if (!field || !sql) return false
+  const pattern = new RegExp(`(^|[^A-Za-z0-9_])${field.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^A-Za-z0-9_]|$)`)
+  return pattern.test(sql)
+}
+
+/** Case/whitespace-insensitive SQL comparison (predicates differing only in case or spacing are equivalent) */
+function normalizePredicate(text: string): string {
+  return text.trim().replace(/\s+/g, ' ').toLowerCase()
+}
+
+/**
+ * Semantic checks for an effective logical delete configuration (only when enabled):
+ * - custom mode without predicate falls back to field-name inference
+ * - timestamp / flag modes compute the predicate and ignore a conflicting explicit predicate
+ */
+function checkLogicalDeleteConfig(cfg: LogicalDeleteConfig, file: string, pointer: string, issues: ValidationIssue[]): void {
+  if (cfg.enabled !== true) return
+  const mode = cfg.mode
+  const field = (cfg.field ?? '').trim()
+  const predicate = (cfg.predicate ?? '').trim()
+  if (mode === 'custom' && !predicate) {
+    issues.push({
+      severity: 'warning',
+      code: 'logical-delete-custom-predicate-missing',
+      file,
+      pointer: `${pointer}/predicate`,
+      message: 'Logical delete mode "custom" requires predicate; until one is set it falls back to field-name inference',
+    })
+  }
+  if ((mode === 'timestamp' || mode === 'flag') && predicate && field) {
+    const expected = resolveLogicalDeletePredicate(field, { ...cfg, predicate: '' })
+    if (normalizePredicate(predicate) !== normalizePredicate(expected)) {
+      issues.push({
+        severity: 'warning',
+        code: 'logical-delete-predicate-ignored',
+        file,
+        pointer: `${pointer}/predicate`,
+        message: `predicate "${predicate}" is ignored because mode is "${mode}"; the resolved predicate is "${expected}"`,
+      })
+    }
+  }
 }
 
 /**
@@ -295,18 +340,29 @@ function validateTable(
       }
     }
 
-    // Partial-index predicate (PostgreSQL / SQLite `where`): when logical delete is active for the same index,
-    // the not-deleted predicate is appended automatically, so naming the logical delete field inside `where` is redundant.
-    if (index.active_only === true) {
-      const ld = mergeLogicalDelete(index as unknown as Index, common)
-      const ldField = (ld.field ?? '').trim()
-      if (ld.enabled === true && ldField !== '' && getTableColumnNames(table as unknown as Table, common).includes(ldField)) {
-        const mentioned = new RegExp(`(^|[^A-Za-z0-9_])${ldField.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^A-Za-z0-9_]|$)`)
-        for (const dialect of dialects) {
-          if (dialect === 'mysql' || indexTypeFor(index, dialect) !== 'unique') continue
-          const override = index[dialect]
-          const where = isRecord(override) && typeof override.where === 'string' ? override.where.trim() : ''
-          if (where !== '' && mentioned.test(where)) {
+    // Logical delete × unique index checks
+    const ld = mergeLogicalDelete(index as unknown as Index, common)
+    const ldField = (ld.field ?? '').trim()
+    const ldAppliesToTable = ld.enabled === true && ldField !== '' && getTableColumnNames(table as unknown as Table, common).includes(ldField)
+    const overrideWhere = (dialect: SqlDialect): string => {
+      if (dialect === 'mysql') return ''
+      const override = index[dialect]
+      return isRecord(override) && typeof override.where === 'string' ? override.where.trim() : ''
+    }
+
+    // Index-level logical delete override: only flag problems introduced by the override itself
+    // (project-level issues are already reported on common.json)
+    if (isRecord(index.logical_delete) && ('mode' in index.logical_delete || 'predicate' in index.logical_delete)) {
+      checkLogicalDeleteConfig(ld, tableFile, `${pointer}/logical_delete`, issues)
+    }
+
+    if (ldAppliesToTable) {
+      const uniqueDialects = dialects.filter(dialect => indexTypeFor(index, dialect) === 'unique')
+      if (index.active_only === true) {
+        // Partial-index predicate (PostgreSQL / SQLite `where`): the not-deleted predicate is appended automatically,
+        // so naming the logical delete field inside `where` is redundant.
+        for (const dialect of uniqueDialects) {
+          if (dialect !== 'mysql' && mentionsField(overrideWhere(dialect), ldField)) {
             issues.push({
               severity: 'warning',
               code: 'where-includes-logical-delete-field',
@@ -315,6 +371,19 @@ function validateTable(
               message: `where already mentions the logical delete field "${ldField}"; for active_only unique indexes the not-deleted predicate is appended automatically, so it can be removed from where`,
             })
           }
+        }
+      } else if (uniqueDialects.length > 0) {
+        // Unique index without active_only on a table that has the logical delete field:
+        // soft-deleted rows keep occupying the business key unless the predicate is written in `where` by hand.
+        const unguarded = uniqueDialects.filter(dialect => !mentionsField(overrideWhere(dialect), ldField))
+        if (unguarded.length > 0) {
+          issues.push({
+            severity: 'warning',
+            code: 'active-only-missing',
+            file: tableFile,
+            pointer: `${pointer}/active_only`,
+            message: `Unique index does not check active_only while logical delete field "${ldField}" exists; soft-deleted rows will still occupy uniqueness for: ${unguarded.join(', ')}. Check active_only, or ignore this warning if this index must stay unique across deleted rows`,
+          })
         }
       }
     }
@@ -374,6 +443,9 @@ export function validateProject(project: ProjectDocuments): ValidationIssue[] {
 
   const dialects = enabledDialects(common)
   const semanticCommon = semanticCommonOf(common)
+  if (isRecord(semanticCommon?.logical_delete)) {
+    checkLogicalDeleteConfig(semanticCommon.logical_delete as LogicalDeleteConfig, COMMON_FILE, '/logical_delete', issues)
+  }
   const usedSchemaNames = new Map<string, string>()
 
   schemas.forEach(schema => {

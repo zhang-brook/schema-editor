@@ -183,3 +183,45 @@ describe('partial index predicate (where)', () => {
     expect(sql).toContain('CREATE UNIQUE INDEX "uk_name" ON "users" ("name") WHERE (is_deleted = 0) AND (deleted_at IS NULL);')
   })
 })
+
+describe('predicate mode', () => {
+  it('flag mode makes is_deleted resolve to = 0 instead of the name-based IS NULL', () => {
+    const common = makeCommon({ enabled: true, field: 'is_deleted', mode: 'flag' })
+    const sql = generateTablePostgreSQL(makeTable({ active_only: true }), 'public', common)
+    expect(sql).toContain('WHERE is_deleted = 0;')
+    expect(sql).not.toContain('is_deleted IS NULL')
+  })
+
+  it('timestamp mode resolves to IS NULL regardless of the field name', () => {
+    const common = makeCommon({ enabled: true, field: 'removed_on', mode: 'timestamp' })
+    const table = makeTable({ active_only: true })
+    table.fields.push({ field_name: 'removed_on', field_type: 'datetime' })
+    const sql = generateTableSQLite(table, common)
+    expect(sql).toContain('CREATE UNIQUE INDEX "uk_name" ON "users" ("name") WHERE removed_on IS NULL;')
+  })
+
+  it('custom mode uses predicate verbatim', () => {
+    const common = makeCommon({ enabled: true, field: 'status', mode: 'custom', predicate: "status <> 'deleted'" })
+    const table = makeTable({ active_only: true })
+    table.fields.push({ field_name: 'status', field_type: 'varchar', field_length: 20 })
+    const sql = generateTablePostgreSQL(table, 'public', common)
+    expect(sql).toContain("WHERE status <> 'deleted';")
+  })
+
+  it('timestamp / flag modes ignore an explicit predicate in favor of the field-based predicate', () => {
+    const common = makeCommon({ enabled: true, field: 'is_deleted', mode: 'flag', predicate: 'is_deleted IS NULL' })
+    const sql = generateTablePostgreSQL(makeTable({ active_only: true }), 'public', common)
+    expect(sql).toContain('WHERE is_deleted = 0;')
+    expect(sql).not.toContain('is_deleted IS NULL')
+  })
+
+  it('index-level mode overrides the project-level mode', () => {
+    const common = makeCommon({ enabled: true, field: 'is_deleted', mode: 'flag' })
+    const sql = generateTablePostgreSQL(
+      makeTable({ active_only: true, logical_delete: { mode: 'timestamp' } }),
+      'public',
+      common,
+    )
+    expect(sql).toContain('WHERE is_deleted IS NULL;')
+  })
+})

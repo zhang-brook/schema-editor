@@ -401,8 +401,17 @@
           "description": "Logical delete field name; if the field does not exist in a table, that table's indexes degrade to plain unique indexes",
           "type": "string"
         },
+        "mode": {
+          "description": "How the not-deleted predicate is determined; when omitted it is inferred from the field name (legacy behavior)",
+          "type": "string",
+          "enum": [
+            "timestamp",
+            "flag",
+            "custom"
+          ]
+        },
         "predicate": {
-          "description": "Predicate for \"not deleted\" (an incomplete WHERE condition, without the WHERE keyword).\nDerived from field when omitted: if the field name contains delete/del (or has timestamp semantics) → `<field> IS NULL`, otherwise → `<field> = 0`.",
+          "description": "Predicate for \"not deleted\" (an incomplete WHERE condition, without the WHERE keyword).\nRequired for `mode: 'custom'`; for `mode: 'timestamp'` / `'flag'` it is ignored (the mode computes the predicate);\nwhen `mode` is omitted, explicit predicate wins, otherwise derived from the field name:\nfield name contains delete/del (or has timestamp semantics) → `<field> IS NULL`, otherwise → `<field> = 0`.",
           "type": "string"
         },
         "mysql_strategy": {

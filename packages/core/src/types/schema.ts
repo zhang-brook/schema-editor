@@ -95,6 +95,16 @@ export interface PartialIndexOverride {
 export type LogicalDeleteMysqlStrategy = 'functional' | 'timestamp_union'
 
 /**
+ * How the "not deleted" predicate is derived for logical-delete-aware unique indexes:
+ * - `timestamp`: the field stores the deletion time; not deleted = `<field> IS NULL`
+ * - `flag`: the field is a 0/1 or boolean flag where 0 means active; not deleted = `<field> = 0`
+ *   (PostgreSQL boolean columns need `custom` with `<field> = FALSE`)
+ * - `custom`: use `predicate` verbatim (required in this mode)
+ * - omitted: legacy behavior — `predicate` when set, otherwise inferred from the field name
+ */
+export type LogicalDeleteMode = 'timestamp' | 'flag' | 'custom'
+
+/**
  * Logical delete configuration: declares which field is the logical delete marker and how unique indexes avoid the problem of "deleted rows still occupying uniqueness".
  *
  * Two levels:
@@ -106,9 +116,13 @@ export interface LogicalDeleteConfig {
   enabled?: boolean
   /** Logical delete field name; if the field does not exist in a table, that table's indexes degrade to plain unique indexes */
   field?: string
+  /** How the not-deleted predicate is determined; when omitted it is inferred from the field name (legacy behavior) */
+  mode?: LogicalDeleteMode
   /**
    * Predicate for "not deleted" (an incomplete WHERE condition, without the WHERE keyword).
-   * Derived from field when omitted: if the field name contains delete/del (or has timestamp semantics) → `<field> IS NULL`, otherwise → `<field> = 0`.
+   * Required for `mode: 'custom'`; for `mode: 'timestamp'` / `'flag'` it is ignored (the mode computes the predicate);
+   * when `mode` is omitted, explicit predicate wins, otherwise derived from the field name:
+   * field name contains delete/del (or has timestamp semantics) → `<field> IS NULL`, otherwise → `<field> = 0`.
    */
   predicate?: string
   /**

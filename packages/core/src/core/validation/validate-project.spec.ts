@@ -353,6 +353,57 @@ describe('validateProject — indexes', () => {
     ])
   })
 
+  it('warns when custom logical delete mode has no predicate', () => {
+    const project = fixture()
+    project.common!.logical_delete = { enabled: true, field: 'deleted_at', mode: 'custom' }
+    project.schemas[0]!.tables[0]!.fields.push({ field_name: 'deleted_at', field_type: 'datetime' })
+    const issues = validateProject(project)
+    expect(find(issues, 'logical-delete-custom-predicate-missing')).toEqual([
+      expect.objectContaining({ severity: 'warning', pointer: '/logical_delete/predicate' }),
+    ])
+  })
+
+  it('warns when an explicit predicate conflicts with timestamp / flag mode', () => {
+    const project = fixture()
+    project.common!.logical_delete = { enabled: true, field: 'deleted_at', mode: 'flag', predicate: 'deleted_at IS NULL' }
+    project.schemas[0]!.tables[0]!.fields.push({ field_name: 'deleted_at', field_type: 'datetime' })
+    const issues = validateProject(project)
+    expect(find(issues, 'logical-delete-predicate-ignored')).toEqual([
+      expect.objectContaining({
+        severity: 'warning',
+        pointer: '/logical_delete/predicate',
+        message: expect.stringContaining('deleted_at = 0'),
+      }),
+    ])
+  })
+
+  it('warns when a unique index on a logical-delete table does not check active_only', () => {
+    const project = fixture()
+    project.common!.enabled_dialects = ['postgresql', 'sqlite']
+    project.common!.logical_delete = { enabled: true, field: 'deleted_at', mode: 'timestamp' }
+    project.schemas[0]!.tables[0]!.fields.push({ field_name: 'deleted_at', field_type: 'datetime' })
+    project.schemas[0]!.tables[0]!.indexes = [
+      { type: 'unique', name: 'uk_email', columns: [{ name: 'email' }] },
+      { type: 'unique', name: 'uk_id', columns: [{ name: 'id' }], active_only: true },
+      {
+        type: 'unique',
+        name: 'uk_manual',
+        columns: [{ name: 'email' }],
+        postgresql: { where: 'deleted_at IS NULL' },
+        sqlite: { where: 'deleted_at IS NULL' },
+      },
+      { type: 'index', columns: [{ name: 'email' }] },
+    ]
+    const issues = validateProject(project)
+    expect(find(issues, 'active-only-missing')).toEqual([
+      expect.objectContaining({
+        severity: 'warning',
+        pointer: '/indexes/0/active_only',
+        message: expect.stringContaining('deleted_at'),
+      }),
+    ])
+  })
+
   it('flags duplicate explicit index names in the same table', () => {
     const project = fixture()
     project.schemas[0]!.tables[0]!.indexes = [

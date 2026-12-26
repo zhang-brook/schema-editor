@@ -39,6 +39,26 @@ export function deriveDeletePredicate(field: string): string {
 }
 
 /**
+ * Resolves the "not deleted" predicate (without WHERE) for a validated, non-empty field name.
+ * Precedence follows `mode`: timestamp / flag compute the predicate from the field and ignore `predicate`;
+ * custom uses `predicate`; when `mode` is omitted, an explicit `predicate` wins, otherwise name-based inference.
+ */
+export function resolveLogicalDeletePredicate(field: string, cfg: LogicalDeleteConfig): string {
+  const predicate = (cfg.predicate ?? '').trim()
+  switch (cfg.mode) {
+    case 'timestamp':
+      return `${field} IS NULL`
+    case 'flag':
+      return `${field} = 0`
+    case 'custom':
+      // Misconfigured custom mode (no predicate) falls back to inference instead of silently dropping the condition
+      return predicate || deriveDeletePredicate(field)
+    default:
+      return predicate || deriveDeletePredicate(field)
+  }
+}
+
+/**
  * Determines whether an index on the given table needs logical delete handling.
  *
  * Conditions for taking effect (missing any one falls back to a plain unique index):
@@ -64,7 +84,7 @@ export function resolveIndexLogicalDelete(
   if (!field) return null
   if (!getTableColumnNames(table, commonConfig).includes(field)) return null
 
-  const predicate = (cfg.predicate ?? '').trim() || deriveDeletePredicate(field)
+  const predicate = resolveLogicalDeletePredicate(field, cfg)
   return {
     field,
     predicate,

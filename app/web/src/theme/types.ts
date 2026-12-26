@@ -92,6 +92,8 @@ export interface ThemeManifest {
   /** One-line description (shown under the name in the theme picker) */
   description: string
   appearance: ThemeAppearance
+  /** Hidden themes stay registered (existing preferences keep resolving) but are not listed in the theme picker */
+  hidden?: boolean
   swatch: ThemeSwatch
   tokens: ThemeTokens
 }

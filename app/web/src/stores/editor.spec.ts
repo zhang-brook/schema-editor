@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import editorSource from './editor.ts?raw'
 import toolbarSource from '@/components/EditorToolbar.vue?raw'
+import saveStatusSource from '@/components/toolbar/SaveStatusPill.vue?raw'
 import appSource from '@/App.vue?raw'
 
 // Wiring guard for the save path: persisted changes must go through the workspace
@@ -40,8 +41,9 @@ describe('editor store save wiring', () => {
 describe('toolbar save controls', () => {
   it('exposes a manual save action and the auto-save switch', () => {
     expect(toolbarSource).toContain('store.saveProjectWithFeedback()')
-    expect(toolbarSource).toContain('store.setAutoSave(($event.target as HTMLInputElement).checked)')
-    expect(toolbarSource).toMatch(/const saveBadge = computed/)
+    // The real-time save switch lives in the status pill popover
+    expect(saveStatusSource).toContain('store.setAutoSave(enabled)')
+    expect(saveStatusSource).toMatch(/const label = computed/)
     expect(toolbarSource).toContain('store.hasUnsavedChanges')
   })
 
@@ -58,8 +60,8 @@ describe('toolbar save controls', () => {
     expect(editorSource).toContain('session?.coordinator.setAutoSave({ docs: enabled })')
     expect(editorSource).toContain('session?.coordinator.setAutoSave({ outputs: enabled })')
     expect(editorSource).toContain('autoSave: { docs: autoSaveEnabled.value, outputs: autoSyncOutputsEnabled.value }')
-    expect(toolbarSource).toContain('store.setAutoSyncOutputs(($event.target as HTMLInputElement).checked)')
-    expect(toolbarSource).toContain("$t('toolbar.autoSyncSql')")
+    expect(saveStatusSource).toContain('store.setAutoSyncOutputs(enabled)')
+    expect(saveStatusSource).toContain("$t('toolbar.autoSyncSql')")
   })
 
   it('marks the tab title and hands the three-way choice to the store', () => {

@@ -22,8 +22,8 @@ function select(opt: SegmentedOption) {
 </script>
 
 <template>
-  <!-- Segmented switch: adjacent buttons share borders, active option highlighted -->
-  <div class="segmented">
+  <!-- Segmented switch: a recessed track with the active option raised as a chip -->
+  <div class="segmented" role="group">
     <button
       v-for="opt in options"
       :key="opt.value"
@@ -31,6 +31,7 @@ function select(opt: SegmentedOption) {
       :class="{ active: modelValue === opt.value }"
       :title="opt.title"
       type="button"
+      :aria-pressed="modelValue === opt.value"
       @click="select(opt)"
     >{{ opt.label }}</button>
   </div>
@@ -40,45 +41,41 @@ function select(opt: SegmentedOption) {
 .segmented {
   display: inline-flex;
   flex-shrink: 0;
+  gap: 1px;
+  padding: 2px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
 }
 
 .segmented-btn {
-  padding: 4px 12px;
-  border: 1px solid var(--border);
-  background: var(--surface);
+  height: 22px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: calc(var(--radius) - 2px);
+  background: transparent;
   color: var(--fg-muted);
-  font-size: 11px;
-  font-weight: 500;
   font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 500;
+  white-space: nowrap;
   cursor: pointer;
-  transition: background .15s ease, color .15s ease, border-color .15s ease;
-}
-
-.segmented-btn:first-child {
-  border-radius: var(--radius-sm) 0 0 var(--radius-sm);
-}
-
-.segmented-btn:last-child {
-  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
-}
-
-.segmented-btn + .segmented-btn {
-  border-left: none;
-}
-
-.segmented-btn.active {
-  background: var(--accent);
-  color: var(--accent-fg);
-  border-color: var(--accent);
-}
-
-/* The button right after the active one takes the left border color so the divider stays continuous */
-.segmented-btn.active + .segmented-btn {
-  border-left-color: var(--accent);
+  transition: background 0.12s ease, color 0.12s ease;
 }
 
 .segmented-btn:not(.active):hover {
-  background: var(--surface-3);
   color: var(--fg);
+}
+
+.segmented-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.segmented-btn.active {
+  background: var(--surface);
+  color: var(--fg);
+  font-weight: 600;
+  box-shadow: var(--shadow-sm);
 }
 </style>

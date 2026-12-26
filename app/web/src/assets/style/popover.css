@@ -1,55 +1,76 @@
-/* ===== Popover (tool-style floating panel, content rendered via Portal under body) ===== */
+/* ===== Tool popover (floating panel next to a top-bar trigger; content rendered via Portal under body) ===== */
 
-.appearance-popover {
+.tool-popover {
+  width: 304px;
+  padding: 10px;
   background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow-md);
-  width: 320px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  color: var(--fg);
+  font-size: 13px;
+  line-height: 1.45;
   z-index: 200;
-  padding: 12px 14px;
   /* Position is controlled by the floating layer component's inline styles; fade in only, to avoid conflicts with positioning transforms */
-  animation: appearance-popover-in .12s ease;
+  animation: tool-popover-in 0.12s ease;
 }
 
 /* The panel container receives focus by default but shows no global focus ring */
-.appearance-popover:focus-visible {
+.tool-popover:focus-visible {
   outline: none;
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--shadow-lg);
 }
 
-.appearance-row {
+.tool-popover--wide {
+  width: 322px;
+}
+
+.tool-popover-title {
+  padding: 2px 6px 7px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--fg-subtle);
+}
+
+.tool-popover-sep {
+  height: 1px;
+  margin: 8px 4px;
+  background: var(--border-muted);
+}
+
+.tool-popover-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 10px;
+  padding: 6px;
+  font-size: 12.5px;
+  color: var(--fg);
 }
 
-.appearance-row + .appearance-row {
-  margin-top: 10px;
-}
-
-.appearance-label {
-  font-size: 12px;
-  color: var(--fg-muted);
+.tool-popover-row-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-/* Desktop-only window chrome setting, separated from theme and density */
-.appearance-block {
-  margin-top: 10px;
-  padding-top: 10px;
-  border-top: 1px solid var(--border-muted);
-}
-
-.appearance-hint {
-  margin: 6px 0 0;
+.tool-popover-hint {
+  padding: 2px 6px 4px;
   font-size: 11px;
   line-height: 1.5;
   color: var(--fg-subtle);
 }
 
-.appearance-restart {
+.tool-popover-note {
+  margin: 6px 6px 2px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--fg-subtle);
+}
+
+.tool-popover-restart {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -61,36 +82,19 @@
   background: var(--accent-subtle);
 }
 
-.appearance-restart-text {
+.tool-popover-restart-text {
   font-size: 11px;
   line-height: 1.5;
   color: var(--fg-muted);
 }
 
-.appearance-restart-btn {
-  flex-shrink: 0;
-  padding: 4px 10px;
-  border: 1px solid var(--accent);
-  border-radius: var(--radius-sm);
-  background: var(--accent);
-  color: var(--accent-fg);
-  font-family: inherit;
-  font-size: 11px;
-  cursor: pointer;
-  transition: background .12s ease, border-color .12s ease;
-}
-
-.appearance-restart-btn:hover:not(:disabled) {
-  background: var(--accent-hover);
-  border-color: var(--accent-hover);
-}
-
-.appearance-restart-btn:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
-@keyframes appearance-popover-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
+@keyframes tool-popover-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }

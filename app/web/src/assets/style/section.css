@@ -2,8 +2,8 @@
 .section-card {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: var(--radius);
-  margin-bottom: 16px;
+  border-radius: var(--radius-lg);
+  margin-bottom: 14px;
   overflow: hidden;
   box-shadow: var(--shadow-sm);
 }
@@ -13,9 +13,10 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 11px 16px;
-  background: var(--surface-2);
-  border-bottom: 1px solid var(--border);
+  min-height: 42px;
+  padding: 8px 16px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border-muted);
   font-weight: 600;
   font-size: 13px;
   color: var(--fg);
@@ -25,7 +26,11 @@
   font-weight: 500;
   font-size: 11px;
   color: var(--fg-muted);
-  margin-left: 4px;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  border: 1px solid var(--border-muted);
 }
 
 .header-actions {

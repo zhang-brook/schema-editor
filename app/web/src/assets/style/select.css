@@ -28,7 +28,7 @@
 .se-select-trigger[data-state='open'] {
   outline: none;
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-subtle);
+  box-shadow: var(--focus-ring);
 }
 
 .se-select-trigger:disabled {
@@ -145,8 +145,8 @@
   position: relative;
   display: flex;
   align-items: center;
-  height: 28px;
-  padding: 0 26px 0 8px;
+  height: 30px;
+  padding: 0 28px 0 10px;
   border-radius: var(--radius-sm);
   color: var(--fg);
   font-size: var(--control-font);

@@ -3,9 +3,9 @@
   display: inline-block;
   background: var(--accent);
   color: var(--accent-fg);
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 700;
-  padding: 1px 5px;
+  padding: 1px 6px;
   border-radius: var(--radius-pill);
   line-height: 1.4;
   letter-spacing: 0.04em;
@@ -15,9 +15,9 @@
   display: inline-block;
   background: var(--fg-subtle);
   color: var(--surface);
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 700;
-  padding: 1px 5px;
+  padding: 1px 6px;
   border-radius: var(--radius-pill);
   line-height: 1.4;
 }

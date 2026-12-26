@@ -19,6 +19,13 @@ body {
   text-rendering: optimizeLegibility;
 }
 
+button,
+input,
+textarea,
+select {
+  font-family: inherit;
+}
+
 /* ===== Global selection ===== */
 ::selection {
   background: var(--selection-bg);
@@ -39,8 +46,8 @@ body {
 }
 
 *::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
+  width: 8px;
+  height: 8px;
 }
 
 *::-webkit-scrollbar-track {
@@ -58,4 +65,14 @@ body {
 *::-webkit-scrollbar-thumb:hover {
   background: var(--fg-subtle);
   background-clip: content-box;
+}
+
+/* ===== Subtle motion preference ===== */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

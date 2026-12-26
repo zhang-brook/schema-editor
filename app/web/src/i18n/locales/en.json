@@ -123,7 +123,17 @@
     "importSqlTitle": "Paste CREATE TABLE statements, auto-parse and import",
     "changelog": "Changelog",
     "reportIssue": "Report an Issue",
-    "about": "About"
+    "about": "About",
+    "breadcrumb": "Breadcrumb",
+    "projectInfoHint": "Project name · Click to open project info settings",
+    "untitledProject": "Untitled project",
+    "saveSettings": "Save settings",
+    "saveSettingsHint": "With real-time saving off, edits stay in memory until you press Save (Ctrl+S). Sync SQL requires real-time saving.",
+    "themeSystemDesc": "Light: {light} · Dark: {dark}",
+    "themeNote": "Each theme is a token pack — more can be imported later, like VS Code themes.",
+    "navStructure": "Schema",
+    "navVersion": "Versions",
+    "navProject": "Settings"
   },
   "structureTabs": {
     "close": "Close"

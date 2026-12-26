@@ -123,7 +123,17 @@
     "importSqlTitle": "貼上 SQL 建表語句，自動解析並匯入",
     "changelog": "更新日誌",
     "reportIssue": "回報問題",
-    "about": "關於"
+    "about": "關於",
+    "breadcrumb": "麵包屑導覽",
+    "projectInfoHint": "專案名稱 · 點擊開啟專案資訊設定",
+    "untitledProject": "未命名專案",
+    "saveSettings": "儲存設定",
+    "saveSettingsHint": "關閉即時儲存後，變更留在記憶體，由「儲存」(Ctrl+S) 寫入磁碟；「同步儲存 SQL」依賴即時儲存。",
+    "themeSystemDesc": "淺色：{light} · 深色：{dark}",
+    "themeNote": "每個主題就是一個 token 包，後續可像 VS Code 一樣匯入更多主題。",
+    "navStructure": "結構",
+    "navVersion": "版本",
+    "navProject": "設定"
   },
   "structureTabs": {
     "close": "關閉"

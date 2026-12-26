@@ -1,0 +1,8 @@
+<template>
+  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M12 3a9 9 0 1 0 0 18c1.2 0 1.8-.8 1.8-1.7 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-1 .8-1.7 1.8-1.7H16a5 5 0 0 0 5-5c0-4-4-7.2-9-7.2z" />
+    <circle cx="7.8" cy="11.2" r="1" fill="currentColor" stroke="none" />
+    <circle cx="10.6" cy="7.8" r="1" fill="currentColor" stroke="none" />
+    <circle cx="15" cy="8.2" r="1" fill="currentColor" stroke="none" />
+  </svg>
+</template>

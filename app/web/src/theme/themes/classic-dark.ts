@@ -9,6 +9,7 @@ export const classicDarkTheme: ThemeManifest = {
   name: '经典深色',
   description: '重构前的深色主题',
   appearance: 'dark',
+  hidden: true,
   swatch: { bg: '#121214', accent: '#4d85d5', live: '#4ade80' },
   tokens: {
     accent: '#4d85d5',

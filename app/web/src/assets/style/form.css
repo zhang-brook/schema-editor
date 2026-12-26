@@ -26,9 +26,9 @@
 }
 
 .form-label {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--fg-muted);
-  font-weight: 600;
+  font-weight: 500;
   letter-spacing: 0.01em;
 }
 
@@ -60,7 +60,7 @@ input.form-input {
 .form-input:focus {
   outline: none;
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-subtle);
+  box-shadow: var(--focus-ring);
 }
 
 .form-input:disabled {

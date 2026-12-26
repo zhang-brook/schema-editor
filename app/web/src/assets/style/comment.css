@@ -17,7 +17,7 @@
 .comment-editor:focus {
   outline: none;
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-subtle);
+  box-shadow: var(--focus-ring);
 }
 
 .comment-editor::placeholder {
@@ -25,9 +25,9 @@
 }
 
 .comment-hint {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--fg-subtle);
-  margin-top: 3px;
+  margin-top: 4px;
 }
 
 /* ===== Field Comment Editor ===== */
@@ -50,7 +50,7 @@
 .field-comment-editor:focus {
   outline: none;
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-subtle);
+  box-shadow: var(--focus-ring);
 }
 
 .field-comment-editor::placeholder {

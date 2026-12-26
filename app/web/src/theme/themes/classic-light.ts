@@ -9,6 +9,7 @@ export const classicLightTheme: ThemeManifest = {
   name: '经典浅色',
   description: '重构前的浅色主题',
   appearance: 'light',
+  hidden: true,
   swatch: { bg: '#fafafa', accent: '#3a72c4', live: '#16a34a' },
   tokens: {
     accent: '#3a72c4',

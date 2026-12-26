@@ -41,7 +41,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 7px 28px 7px 14px;
+  padding: 7px 12px;
+  margin: 0 4px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
   font-size: 13px;
   color: var(--fg);

@@ -75,8 +75,8 @@
 /* Dense variant used inside table cells, where the label is secondary text */
 .checkbox-label.micro {
   gap: 1px;
-  font-size: 9px;
-  opacity: 0.6;
+  font-size: 10px;
+  opacity: 0.75;
   white-space: nowrap;
 }
 

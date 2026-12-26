@@ -14,11 +14,11 @@
 .common-fields-table th,
 .data-table th {
   background: var(--surface-2);
-  padding: 8px;
+  padding: 8px 10px;
   text-align: left;
   font-weight: 600;
   font-size: 11px;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.03em;
   color: var(--fg-muted);
   border-bottom: 1px solid var(--border);
   white-space: nowrap;
@@ -28,7 +28,7 @@
 .indexes-table td,
 .common-fields-table td,
 .data-table td {
-  padding: var(--pad-cell-y) 8px;
+  padding: var(--pad-cell-y) 10px;
   border-bottom: 1px solid var(--border-muted);
   vertical-align: middle;
 }

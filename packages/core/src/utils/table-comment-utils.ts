@@ -2,6 +2,17 @@ import type { Table } from '../types/schema'
 
 type FieldComment = string | (string | null)[]
 
+/** Render the stored multiline comment representation as editable text. */
+export function formatCommentText(value: string | (string | null)[] | undefined): string {
+  return Array.isArray(value) ? value.map(line => line ?? '').join('\n') : value ?? ''
+}
+
+/** Convert editable text back to the stored comment representation; an empty single line becomes undefined. */
+export function parseCommentText(text: string): string | (string | null)[] | undefined {
+  const lines = text.split('\n')
+  return lines.length === 1 ? (text || undefined) : lines.map(line => line || null)
+}
+
 /**
  * Removes the entry for a field from table.comment_before_fields when the field is deleted (that map is keyed by field name).
  * Returns an undo function; returns null when there is no matching comment.

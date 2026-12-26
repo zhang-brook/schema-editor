@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import type { Table } from '../types/schema'
-import { moveFieldCommentBefore, removeFieldCommentBefore } from './table-comment-utils'
+import { formatCommentText, moveFieldCommentBefore, parseCommentText, removeFieldCommentBefore } from './table-comment-utils'
 
 function makeTable(comments?: Record<string, string>): Table {
   return {
@@ -11,6 +11,18 @@ function makeTable(comments?: Record<string, string>): Table {
     indexes: [],
   } as Table
 }
+
+describe('comment text conversion', () => {
+  it('round-trips single and multiline comments', () => {
+    expect(formatCommentText('line')).toBe('line')
+    expect(formatCommentText(['one', null, 'three'])).toBe('one\n\nthree')
+    expect(formatCommentText(undefined)).toBe('')
+    expect(parseCommentText('line')).toBe('line')
+    expect(parseCommentText('')).toBeUndefined()
+    expect(parseCommentText('one\n\nthree')).toEqual(['one', null, 'three'])
+    expect(parseCommentText('\n')).toEqual([null, null])
+  })
+})
 
 describe('moveFieldCommentBefore', () => {
   it('comment before the field follows the new field name after renaming', () => {

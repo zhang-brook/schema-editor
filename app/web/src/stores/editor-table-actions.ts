@@ -2,6 +2,7 @@ import type { PartitionByConfig, Schema, SqlStatements, Table } from 'schema-edi
 import type { SqlDialect } from 'schema-editor-core/utils/sql-generator/shared'
 import { affectedSchema, affectedSql } from 'schema-editor-core/core/history/command'
 import { getDialectSubConfig } from 'schema-editor-core/utils/dialect-resolver'
+import { formatCommentText, parseCommentText } from 'schema-editor-core/utils/table-comment-utils'
 import { cloneValue, type ActionContext } from './editor-action-utils'
 import type { CrudDeps } from './editor-crud'
 
@@ -12,11 +13,10 @@ export function createTableActions(deps: CrudDeps, ctx: ActionContext) {
     ctx.patch(table, changes, t('history.editCommentBeforeTable'), () => ctx.tableFiles(table), `table:${ctx.objectKey(table)}:${key ?? Object.keys(changes).sort().join(',')}`)
   }
   function commentText(value: string | (string | null)[] | undefined) {
-    return Array.isArray(value) ? value.map(line => line ?? '').join('\n') : value ?? ''
+    return formatCommentText(value)
   }
   function commentValue(text: string): string | (string | null)[] | undefined {
-    const lines = text.split('\n')
-    return lines.length === 1 ? (text || undefined) : lines.map(line => line || null)
+    return parseCommentText(text)
   }
   function commentBeforeTableText(table: Table) { return commentText(table.comment_before_table) }
   function setCommentBeforeTable(table: Table, text: string) {

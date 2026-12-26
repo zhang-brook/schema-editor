@@ -17,6 +17,10 @@ npm publish ./app/cli --registry=https://registry.npmjs.org/
 npm stage publish ./app/cli --registry=https://registry.npmjs.org/
 # npm publish 直接上线，npm stage publish 只交到暂存区，等你人工批准才上线
 
+# 查看已发布版本
+# 列出 schema-editor-cli 这个包所有的 dist-tag（分发标签）以及每个标签当前指向的版本号
+npm dist-tag ls schema-editor-cli
+
 # 删除已发布版本
 # 绕过 2FA 的 granular access token 不能删包
 npm unpublish schema-editor-cli@<version> --registry=https://registry.npmjs.org/

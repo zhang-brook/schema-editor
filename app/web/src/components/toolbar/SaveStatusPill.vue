@@ -55,7 +55,7 @@ function onAutoSyncSqlChange(enabled: boolean) {
       <span class="status-text">{{ label }}</span>
     </PopoverTrigger>
     <PopoverPortal>
-      <PopoverContent class="tool-popover" align="end" :side-offset="6">
+      <PopoverContent class="tool-popover tool-popover--save" align="end" :side-offset="6">
         <div class="tool-popover-title">{{ $t('toolbar.saveSettings') }}</div>
         <div class="tool-popover-row">
           <span class="tool-popover-row-label" :title="$t('toolbar.autoSaveTitle')">{{ $t('toolbar.autoSave') }}</span>

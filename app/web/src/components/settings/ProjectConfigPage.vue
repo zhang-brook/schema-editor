@@ -37,51 +37,76 @@ const subTabOptions = computed(() =>
 <template>
   <!-- ===== Project settings page: four sub-tabs ===== -->
   <div v-if="store.commonConfig" class="pcfg-page">
-    <PageTabs v-model="activeSubTab" :options="subTabOptions" />
+    <div class="pcfg-tabs">
+      <PageTabs v-model="activeSubTab" :options="subTabOptions" />
+    </div>
 
-    <!-- Project info -->
-    <template v-if="activeSubTab === 'project'">
-      <ProjectInfoPanel />
-    </template>
+    <div class="pcfg-body">
+      <!-- Project info -->
+      <template v-if="activeSubTab === 'project'">
+        <ProjectInfoPanel />
+      </template>
 
-    <!-- General configuration -->
-    <template v-else-if="activeSubTab === 'general'">
-      <div class="pcfg-group">
-        <div class="pcfg-group-title">{{ $t('settings.groups.commonFields') }}</div>
-        <CommonUsedFieldsPanel />
-      </div>
-      <div class="pcfg-group">
-        <div class="pcfg-group-title">{{ $t('settings.groups.unifiedTypes') }}</div>
-        <UnifiedTypesPanel />
-      </div>
-      <div class="pcfg-group">
-        <div class="pcfg-group-title">{{ $t('settings.groups.logicalDelete') }}</div>
-        <LogicalDeletePanel />
-      </div>
-    </template>
+      <!-- General configuration -->
+      <template v-else-if="activeSubTab === 'general'">
+        <div class="pcfg-group">
+          <div class="pcfg-group-title">{{ $t('settings.groups.commonFields') }}</div>
+          <CommonUsedFieldsPanel />
+        </div>
+        <div class="pcfg-group">
+          <div class="pcfg-group-title">{{ $t('settings.groups.unifiedTypes') }}</div>
+          <UnifiedTypesPanel />
+        </div>
+        <div class="pcfg-group">
+          <div class="pcfg-group-title">{{ $t('settings.groups.logicalDelete') }}</div>
+          <LogicalDeletePanel />
+        </div>
+      </template>
 
-    <!-- Dialect configuration -->
-    <template v-else>
-      <div class="pcfg-group">
-        <div class="pcfg-group-title">{{ $t('settings.groups.dialect') }}</div>
-        <DialectConfigPanel />
-        <DatabaseDefaultsPanel />
-      </div>
-      <div class="pcfg-group">
-        <div class="pcfg-group-title">{{ $t('settings.groups.generatePrefs') }}</div>
-        <DdlOptionsPanel />
-        <InitialDataOptionsPanel />
-        <TypeCasePanel />
-        <GlobalPrePostSqlPanel />
-      </div>
-    </template>
+      <!-- Dialect configuration -->
+      <template v-else>
+        <div class="pcfg-group">
+          <div class="pcfg-group-title">{{ $t('settings.groups.dialect') }}</div>
+          <DialectConfigPanel />
+          <DatabaseDefaultsPanel />
+        </div>
+        <div class="pcfg-group">
+          <div class="pcfg-group-title">{{ $t('settings.groups.generatePrefs') }}</div>
+          <DdlOptionsPanel />
+          <InitialDataOptionsPanel />
+          <TypeCasePanel />
+          <GlobalPrePostSqlPanel />
+        </div>
+      </template>
+    </div>
   </div>
 </template>
 
 <style scoped>
+/* Same page shell as version management: the tab bar is pinned on top, only the panel area scrolls */
 .pcfg-page {
   flex: 1;
   min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* Shared tab bar spec with version management: 12px top, 16px sides, no extra bottom margin (the body already pads) */
+.pcfg-tabs {
+  flex: none;
+  padding: 12px 16px 0;
+}
+
+.pcfg-tabs .page-tabs {
+  margin-bottom: 0;
+}
+
+.pcfg-body {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
   overflow-y: auto;
   padding: 16px;
 }

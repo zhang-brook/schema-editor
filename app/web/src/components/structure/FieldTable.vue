@@ -1120,6 +1120,17 @@ function overrideText(field: Field, db: SqlDialect, key: string): string {
   font-size: 11.5px;
 }
 
+/* "Not set" placeholder takes the same box as the number input, so the checkbox keeps one vertical line across rows */
+.field-num-cell .disabled-indicator {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: var(--control-h-sm);
+  flex: none;
+  line-height: 1;
+}
+
 .default-cell {
   display: flex;
   align-items: center;

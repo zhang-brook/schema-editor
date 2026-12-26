@@ -1,6 +1,7 @@
 import type { Ref } from 'vue'
 import type { CommonConfig, Schema, Field, FieldOverride, InitialData, InitialDataInsertMode, UnifiedTypeDefinition, UnifiedTypeDbMapping, TypeCaseMode, TableDdlMode, LogicalDeleteConfig } from 'schema-editor-core/types/schema'
 import { affectedCommon, affectedTable, affectedInitialData, affectedSql, type AffectedFile, type Command } from 'schema-editor-core/core/history/command'
+import { hasCommonFieldNameConflict, orderedCommonUsedFields, tablesUsingCommonField } from 'schema-editor-core/core/operations/common-fields'
 import type { SqlDialect } from 'schema-editor-core/utils/sql-generator/shared'
 import { parseFieldLengthInput, parseFieldScaleInput } from 'schema-editor-core/utils/file-helpers'
 import { confirmDialog } from '@/composables/useConfirm'
@@ -150,11 +151,7 @@ export function createCommonConfigActions(deps: CommonConfigDeps) {
 
   // ===== Common fields =====
   function getOrderedCommonUsedFields(): Field[] {
-    if (!commonConfig.value) return []
-    const record = config().common_used_fields
-    // Keep legacy/incomplete order lists usable without losing unlisted fields.
-    const keys = [...new Set([...(config().common_used_field_order ?? []), ...Object.keys(record)])]
-    return keys.filter(key => owns(record, key)).map(key => record[key]!)
+    return orderedCommonUsedFields(commonConfig.value)
   }
 
   function addCommonUsedField(name: string): boolean {
@@ -190,16 +187,13 @@ export function createCommonConfigActions(deps: CommonConfigDeps) {
   }
 
   function commonFieldTables(name: string) {
-    return schemas.flatMap(schema => schema.tables
-      .filter(table => table.fields.some(field => field.use_common_used_fields && field.field_name === name))
-      .map(table => {
-        const schemaName = schema.schema
-        const tableName = table.name
-        return {
-          schemaName, tableName,
-          get: () => schemas.find(item => item.schema === schemaName)!.tables.find(item => item.name === tableName)!,
-        }
-      }))
+    return tablesUsingCommonField(schemas, name).map(ref => {
+      const { schemaName, tableName } = ref
+      return {
+        schemaName, tableName,
+        get: () => schemas.find(item => item.schema === schemaName)!.tables.find(item => item.name === tableName)!,
+      }
+    })
   }
 
   /** Move/remove only the referenced keys, including false/null values. */
@@ -272,10 +266,10 @@ export function createCommonConfigActions(deps: CommonConfigDeps) {
     const name = newName.trim()
     if (!name) { showToast(t('toast.fieldNameEmpty')); return false }
     if (oldName === name) return false
-    const references = commonFieldTables(oldName)
-    if (owns(config().common_used_fields, name) || references.some(ref => ref.get().fields.some(field => field.field_name === name))) {
+    if (hasCommonFieldNameConflict(config(), schemas, oldName, name)) {
       showToast(t('toast.commonFieldExists', { name })); return false
     }
+    const references = commonFieldTables(oldName)
     const changes = [commonDefinitionChange(oldName, name)]
     const files: AffectedFile[] = commonSqlFiles()
     if (config().common_used_field_order !== undefined) changes.push(propertyChange(config, 'common_used_field_order', config().common_used_field_order!.map(key => key === oldName ? name : key)))

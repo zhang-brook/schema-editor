@@ -43,7 +43,7 @@ const hiddenIssueCount = computed(() => Math.max(0, store.validationIssues.lengt
   </div>
 
   <!-- Structure validation: checks the live project against the generated JSON Schemas and the semantic rules -->
-  <div class="section-card">
+  <div class="section-card validation-card">
     <div class="section-body">
       <div class="form-row">
         <div class="form-group">
@@ -93,6 +93,11 @@ textarea.form-input {
   margin: 0;
   font-size: 11px;
   color: var(--fg-subtle);
+}
+
+/* Settings pages disable selection globally; re-enable it here so issue codes and messages can be copied */
+.validation-card {
+  user-select: text;
 }
 
 .validation-ok {

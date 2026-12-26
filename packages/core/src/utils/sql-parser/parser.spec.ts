@@ -165,6 +165,32 @@ describe('parseCreateTableStatements — PostgreSQL timestamp/time with time zon
   })
 })
 
+// ===== PostgreSQL DEFAULT type casts =====
+
+describe('parseCreateTableStatements — PostgreSQL DEFAULT type casts', () => {
+  const sql = `
+    CREATE TABLE "account"."oidc_client" (
+      "redirect_uris" jsonb NOT NULL DEFAULT '[]'::jsonb,
+      "scopes" jsonb NOT NULL DEFAULT '["openid"]'::jsonb,
+      "token_endpoint_auth_method" varchar(32) NOT NULL DEFAULT 'none',
+      "version" integer NOT NULL DEFAULT 0::numeric(10,2),
+      "note" character varying(64) DEFAULT 'x'::character varying(64)
+    );
+  `
+  const result = parseCreateTableStatements(sql)
+  const table = result.tables[0]!
+
+  it('skips the cast suffix after DEFAULT without warnings', () => {
+    expect(result.messages).toEqual([])
+    expect(table.columns.map(c => c.name)).toEqual(['redirect_uris', 'scopes', 'token_endpoint_auth_method', 'version', 'note'])
+  })
+
+  it('keeps the constraints that follow the cast', () => {
+    expect(table.columns.find(c => c.name === 'redirect_uris')!.notNull).toBe(true)
+    expect(table.columns.find(c => c.name === 'version')!.defaultValue).toBe('0')
+  })
+})
+
 // ===== Dialect detection =====
 
 describe('detectDialect — MySQL / PostgreSQL dialect differences asserted separately', () => {

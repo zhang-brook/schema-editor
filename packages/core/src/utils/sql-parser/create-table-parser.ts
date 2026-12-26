@@ -577,6 +577,8 @@ function parseColumnDef(state: ParserState): ParsedColumn | null {
     if (state.isKeyword('DEFAULT')) {
       state.advance()
       defaultValue = parseDefaultValue(state)
+      // PostgreSQL allows a type cast on the default value, e.g. DEFAULT '[]'::jsonb
+      skipTypeCast(state)
       continue
     }
 
@@ -726,6 +728,33 @@ function parseColumnDef(state: ParserState): ParsedColumn | null {
     unsigned,
     onUpdateCurrentTimestamp,
     onUpdateCurrentTimestampPrecision,
+  }
+}
+
+/**
+ * Skips a PostgreSQL type cast suffix that may follow a DEFAULT value, e.g. `'[]'::jsonb`,
+ * `0::numeric(10,2)` or `'x'::character varying(64)`. The cast is redundant for the model:
+ * the column type already determines how the default is interpreted and generated.
+ */
+function skipTypeCast(state: ParserState): void {
+  while (state.matchSymbol('::')) {
+    if (state.isIdentOrKeyword()) {
+      state.advance()
+    } else {
+      break
+    }
+    // Schema-qualified type name: pg_catalog.jsonb
+    while (state.matchSymbol('.')) {
+      if (state.isIdentOrKeyword()) state.advance()
+    }
+    // Compound type names: character varying, double precision, timestamp with/without time zone
+    while (state.isKeyword('VARYING', 'PRECISION', 'WITH_TZ', 'WITHOUT_TZ', 'ARRAY', 'CHARACTER')) {
+      state.advance()
+    }
+    // Type modifiers: numeric(10,2), timestamp(3)
+    skipBalancedParens(state)
+    // Array suffix: jsonb[]
+    while (state.matchSymbol('[')) state.matchSymbol(']')
   }
 }
 

@@ -3,7 +3,8 @@ import type { Table, CommonConfig, UnifiedTypeDefinition } from '../../types/sch
 import { parseCreateTableStatements } from './create-table-parser'
 import type { ParsedColumn } from './create-table-parser'
 import { detectDialect } from './dialect-detector'
-import { mapSqlTypeToField } from './type-mapper'
+import { mapSqlTypeToField, convertColumnToField } from './type-mapper'
+import { DEFAULT_UNIFIED_TYPES } from '../unified-types'
 import { generateTableMySQL } from '../sql-generator/mysql'
 import { generateTablePostgreSQL } from '../sql-generator/postgresql'
 import { generateSchemaSQLite } from '../sql-generator/sqlite'
@@ -134,6 +135,33 @@ describe('parseCreateTableStatements — PostgreSQL + COMMENT ON fixed sample', 
   it('named constraints preserve their names', () => {
     expect(table.constraints.find(c => c.type === 'PRIMARY_KEY')!.name).toBe('pk_account')
     expect(table.constraints.find(c => c.type === 'UNIQUE')!.name).toBe('uk_email')
+  })
+})
+
+// ===== PostgreSQL type modifiers =====
+
+describe('parseCreateTableStatements — PostgreSQL timestamp/time with time zone', () => {
+  const sql = `
+    CREATE TABLE "public"."events" (
+      "created_at" timestamp(3) with time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      "seen_at" timestamp(6) without time zone,
+      "local_at" time(3) with time zone
+    );
+  `
+  const result = parseCreateTableStatements(sql)
+  const table = result.tables[0]!
+
+  it('parses the time zone modifier after the precision without warnings', () => {
+    expect(result.messages).toEqual([])
+    expect(table.columns.find(c => c.name === 'created_at')).toMatchObject({ rawType: 'TIMESTAMP WITH TIME ZONE', length: 3 })
+    expect(table.columns.find(c => c.name === 'seen_at')).toMatchObject({ rawType: 'TIMESTAMP WITHOUT TIME ZONE', length: 6 })
+    expect(table.columns.find(c => c.name === 'local_at')).toMatchObject({ rawType: 'TIME WITH TIME ZONE', length: 3 })
+  })
+
+  it('maps timestamp with time zone to the TIMESTAMPTZ unified type', () => {
+    const field = convertColumnToField(table.columns[0]!, 'postgresql', DEFAULT_UNIFIED_TYPES)
+    expect(field.unified_type).toBe('Timestamp')
+    expect(field.field_length).toBe(3)
   })
 })
 

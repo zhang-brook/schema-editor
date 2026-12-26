@@ -445,6 +445,7 @@ function parseColumnDef(state: ParserState): ParsedColumn | null {
   let rawType = ''
   let length: number | null = null
   let scale: number | null = null
+  let isTemporalType = false
 
   // Handle the PostgreSQL DOUBLE PRECISION composite type
   if (state.isKeyword('DOUBLE_PRECISION')) {
@@ -460,16 +461,10 @@ function parseColumnDef(state: ParserState): ParsedColumn | null {
       rawType = 'CHARACTER'
     }
   }
-  // Handle PostgreSQL TIMESTAMP WITH/WITHOUT TIME ZONE
+  // Handle PostgreSQL TIMESTAMP / TIME; the optional WITH [WITHOUT] TIME ZONE modifier is parsed after the precision
   else if (state.isKeyword('TIMESTAMP') || state.isKeyword('TIME')) {
     rawType = state.advance().value
-    if (state.isKeyword('WITHOUT_TZ')) {
-      state.advance()
-      rawType += ' WITHOUT TIME ZONE'
-    } else if (state.isKeyword('WITH_TZ')) {
-      state.advance()
-      rawType += ' WITH TIME ZONE'
-    }
+    isTemporalType = true
   }
   // Handle the PostgreSQL cast operator ::
   else if (state.current().type === TokenType.SYMBOL && state.current().value === '::') {
@@ -531,6 +526,15 @@ function parseColumnDef(state: ParserState): ParsedColumn | null {
         }
       }
       state.matchSymbol(')')
+    }
+  }
+
+  // PostgreSQL time zone modifier follows the optional precision: timestamp(3) with time zone
+  if (isTemporalType) {
+    if (state.matchKeyword('WITHOUT_TZ')) {
+      rawType += ' WITHOUT TIME ZONE'
+    } else if (state.matchKeyword('WITH_TZ')) {
+      rawType += ' WITH TIME ZONE'
     }
   }
 

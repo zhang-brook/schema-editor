@@ -65,6 +65,8 @@ export interface ThemeTokens {
   codeString: string
   codeNumber: string
   codeComment: string
+  /** Selected-text background inside dark code blocks (needs its own token: the light-surface selection is unreadable there) */
+  codeSelection: string
 
   // Shape
   radiusSm: string
@@ -143,6 +145,7 @@ export const TOKEN_KEYS: readonly (keyof ThemeTokens)[] = [
   'codeString',
   'codeNumber',
   'codeComment',
+  'codeSelection',
   'radiusSm',
   'radius',
   'radiusLg',

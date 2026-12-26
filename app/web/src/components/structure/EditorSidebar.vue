@@ -564,23 +564,7 @@ function cancelRenameSchema() {
   outline: none;
 }
 
-/* ===== Scrollbar ===== */
-.sidebar-tree::-webkit-scrollbar {
-  width: 6px;
-}
-
-.sidebar-tree::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.sidebar-tree::-webkit-scrollbar-thumb {
-  background: var(--border);
-  border-radius: var(--radius-sm);
-}
-
-.sidebar-tree::-webkit-scrollbar-thumb:hover {
-  background: var(--fg-subtle);
-}
+/* Scrollbar: inherits the global 12px styling from base.css (no narrower override here) */
 
 /* ===== Schema Actions ===== */
 .sidebar-header-actions {

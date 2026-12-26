@@ -32,6 +32,14 @@ select {
   color: var(--fg);
 }
 
+/* Code blocks sit on a dark surface: the light-surface selection above would paint dark text on a dark tint.
+   Keep the code foreground bright and use a dedicated per-theme selection color instead. */
+.sql-code::selection,
+.sql-code ::selection {
+  background: var(--code-selection);
+  color: var(--code-fg);
+}
+
 /* ===== Global focus ring ===== */
 :focus-visible {
   outline: none;
@@ -39,15 +47,13 @@ select {
   border-radius: var(--radius-sm);
 }
 
-/* ===== Global scrollbars (modern, slim) ===== */
-* {
-  scrollbar-width: thin;
-  scrollbar-color: var(--border-strong) transparent;
-}
-
+/* ===== Global scrollbars =====
+   Note: do NOT set standard `scrollbar-width: thin` / `scrollbar-color` here — in Chromium 121+ they take
+   precedence over ::-webkit-scrollbar and fall back to the native thin bar (hard to grab). Keep the
+   custom pseudo-element styling only, with a comfortably clickable 12px track and an 8px visible thumb. */
 *::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 12px;
+  height: 12px;
 }
 
 *::-webkit-scrollbar-track {
@@ -65,6 +71,18 @@ select {
 *::-webkit-scrollbar-thumb:hover {
   background: var(--fg-subtle);
   background-clip: content-box;
+}
+
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* Browsers without ::-webkit-scrollbar (Firefox): standard properties, normal width instead of thin */
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: auto;
+    scrollbar-color: var(--border-strong) transparent;
+  }
 }
 
 /* ===== Subtle motion preference ===== */

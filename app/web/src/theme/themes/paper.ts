@@ -53,6 +53,7 @@ export const paperTheme: ThemeManifest = {
     codeString: '#9dbb7c',
     codeNumber: '#e6b566',
     codeComment: '#8c8273',
+    codeSelection: 'rgba(224, 122, 95, 0.45)',
 
     radiusSm: '6px',
     radius: '8px',

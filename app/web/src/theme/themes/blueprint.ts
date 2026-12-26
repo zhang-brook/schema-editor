@@ -53,6 +53,7 @@ export const blueprintTheme: ThemeManifest = {
     codeString: '#9fdf8f',
     codeNumber: '#f6b26b',
     codeComment: '#6b7f9e',
+    codeSelection: 'rgba(59, 130, 246, 0.5)',
 
     radiusSm: '6px',
     radius: '8px',

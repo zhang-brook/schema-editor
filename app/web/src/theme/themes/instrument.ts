@@ -53,6 +53,7 @@ export const instrumentTheme: ThemeManifest = {
     codeString: '#f0b45a',
     codeNumber: '#f472b6',
     codeComment: '#5b6577',
+    codeSelection: 'rgba(77, 141, 255, 0.45)',
 
     radiusSm: '4px',
     radius: '4px',

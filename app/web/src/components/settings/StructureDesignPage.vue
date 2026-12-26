@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onBeforeUnmount } from 'vue'
+import { ref, onMounted, onBeforeUnmount } from 'vue'
 import { useEditorStore } from '@/stores/editor'
 import EditorSidebar from '@/components/structure/EditorSidebar.vue'
 import TableTabs from '@/components/structure/TableTabs.vue'
@@ -56,10 +56,15 @@ function stopResize() {
 const SQL_DOCK_OPEN_KEY = 'schema-editor.sqlDockOpen'
 const SQL_DOCK_WIDTH_KEY = 'schema-editor.sqlDockWidth'
 const DOCK_MIN_W = 300
-const DOCK_MAX_W = 680
+/** Absolute upper bound for the stored width; the effective max also leaves room for the edit area (see maxDockWidth) */
+const DOCK_MAX_W = 1600
 const DOCK_DEFAULT_W = 420
+/** The field table keeps at least this much width, so the dock can be dragged wide without crushing it */
+const DOCK_MIN_TABLE_W = 320
 /** Narrower windows start with the dock folded so the field table keeps its room */
 const DOCK_DEFAULT_OPEN_VIEWPORT = 1280
+
+const workspaceEl = ref<HTMLElement | null>(null)
 
 function loadDockOpen(): boolean {
   const stored = localStorage.getItem(SQL_DOCK_OPEN_KEY)
@@ -78,6 +83,19 @@ const sqlDockWidth = ref(loadDockWidth())
 const dockResizing = ref(false)
 let dockStartX = 0
 let dockStartW = 0
+
+/** Widest the dock may get right now: workspace width minus the minimum edit area */
+function maxDockWidth(): number {
+  const workspace = workspaceEl.value?.clientWidth ?? 0
+  if (workspace <= 0) return DOCK_MAX_W
+  return Math.max(DOCK_MIN_W, Math.min(DOCK_MAX_W, workspace - DOCK_MIN_TABLE_W))
+}
+
+/** After the window narrows, pull the dock back inside the available room */
+function clampDockWidth() {
+  const max = maxDockWidth()
+  if (sqlDockWidth.value > max) sqlDockWidth.value = max
+}
 
 function toggleSqlDock() {
   sqlDockOpen.value = !sqlDockOpen.value
@@ -98,7 +116,7 @@ function startDockResize(e: MouseEvent) {
 function onDockResizeMove(e: MouseEvent) {
   // The dock sits on the right edge, so dragging left widens it
   const next = dockStartW - (e.clientX - dockStartX)
-  sqlDockWidth.value = Math.max(DOCK_MIN_W, Math.min(DOCK_MAX_W, next))
+  sqlDockWidth.value = Math.max(DOCK_MIN_W, Math.min(maxDockWidth(), next))
 }
 
 function stopDockResize() {
@@ -111,7 +129,13 @@ function stopDockResize() {
   localStorage.setItem(SQL_DOCK_WIDTH_KEY, String(sqlDockWidth.value))
 }
 
+onMounted(() => {
+  clampDockWidth()
+  window.addEventListener('resize', clampDockWidth)
+})
+
 onBeforeUnmount(() => {
+  window.removeEventListener('resize', clampDockWidth)
   stopResize()
   stopDockResize()
 })
@@ -129,7 +153,7 @@ onBeforeUnmount(() => {
     ></div>
     <div class="ps-structure-content">
       <TableTabs />
-      <div class="ps-structure-workspace" :style="{ '--sql-dock-width': sqlDockWidth + 'px' }">
+      <div ref="workspaceEl" class="ps-structure-workspace" :style="{ '--sql-dock-width': sqlDockWidth + 'px' }">
         <div class="ps-structure-body">
           <SchemaConfigPanel v-if="store.currentSchema && store.selectedTableIdx === -1" />
           <TableEditor v-else-if="store.currentTable" />

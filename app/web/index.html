@@ -9,8 +9,13 @@
     <script>
       // Apply theme and density before first paint to avoid a white flash in dark mode and layout shift (storage keys match those defined in composables)
       try {
+        // `system` (or nothing stored) follows the OS; other theme ids use the appearance cached by useTheme when last applied
         const pref = localStorage.getItem('schema-editor.theme')
-        const dark = pref === 'dark' || (pref !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)
+        const systemDark = matchMedia('(prefers-color-scheme: dark)').matches
+        const cachedAppearance = localStorage.getItem('schema-editor.theme-appearance')
+        let dark = systemDark
+        if (pref === 'light' || pref === 'dark') dark = pref === 'dark'
+        else if (pref !== null && pref !== '' && pref !== 'system') dark = cachedAppearance === null ? systemDark : cachedAppearance === 'dark'
         if (dark) document.documentElement.classList.add('dark')
 
         const density = localStorage.getItem('schema-editor.density')

@@ -1,0 +1,40 @@
+/* ===== Design token constants (non-themed) =====
+   Colors, radii, shadows, fonts and the base font size are theme tokens: they are
+   written as inline CSS variables on <html> from a ThemeManifest (see src/theme/).
+   This file only keeps values that never change with the theme:
+   control sizing, density presets and color-scheme. */
+
+:root {
+  color-scheme: light;
+
+  --radius-pill: 999px;
+
+  /* ===== Controls ===== */
+  --control-h: 30px;
+  --control-h-sm: 24px;
+  --control-pad-x: 10px;
+  --control-pad-x-sm: 6px;
+  --control-font: 12px;
+  --control-font-sm: 11px;
+
+  /* ===== UI density (switched by html[data-density]) ===== */
+  --pad-cell-y: 6px;
+  --pad-row-y: 7px;
+}
+
+/* ===== Density levels: compact / relaxed (normal is the default) ===== */
+:root[data-density="compact"] {
+  --pad-cell-y: 4px;
+  --pad-row-y: 4px;
+  --control-h-sm: 22px;
+}
+
+:root[data-density="relaxed"] {
+  --pad-cell-y: 9px;
+  --pad-row-y: 10px;
+  --control-h-sm: 26px;
+}
+
+:root.dark {
+  color-scheme: dark;
+}

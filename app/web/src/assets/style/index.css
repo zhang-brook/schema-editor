@@ -1,5 +1,5 @@
 /* Single stylesheet entry: tokens, reset, shared primitives, and reusable patterns. */
-@import './theme.css';
+@import './tokens.css';
 @import './base.css';
 @import './layout.css';
 @import './section.css';

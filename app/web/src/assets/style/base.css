@@ -9,7 +9,7 @@ html,
 body {
   height: 100%;
   font-family: var(--font-sans);
-  font-size: 13px;
+  font-size: var(--font-size-base, 13px);
   line-height: 1.5;
   color: var(--fg);
   background: var(--canvas);

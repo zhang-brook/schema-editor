@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Captures the key UI screens of the desktop shell over CDP into a folder, for before/after comparison.
-// Usage: node examples/ui-snapshots/capture.mjs --out .fixtures/ui-snapshots/phase0 --theme light
+// Usage: node examples/ui-snapshots/capture.mjs --out .fixtures/ui-snapshots/phase1 --theme light
+// `--theme` accepts `light` / `dark` (the app's current system light / dark default theme) or any registered theme id (e.g. `paper`)
 import { execFileSync, spawn } from 'node:child_process'
 import { createRequire } from 'node:module'
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'

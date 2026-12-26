@@ -31,6 +31,7 @@ import { GITHUB_REPO_URL, GITHUB_ISSUE_URL, changelogUrl } from '@/utils/constan
 import { APP_VERSION } from '@/utils/build-info'
 import { useTheme } from '@/composables/useTheme'
 import type { ThemePreference } from '@/composables/useTheme'
+import { themeRegistry } from '@/theme'
 import { useDensity } from '@/composables/useDensity'
 import type { DensityPreference } from '@/composables/useDensity'
 import { folderLabel, useRecentFolders } from '@/composables/useRecentFolders'
@@ -57,11 +58,12 @@ const {
   remove: removeRecentFolder,
 } = useRecentFolders()
 
-/** Theme options: follow system / light / dark */
+/** Theme options: follow system / the current system light & dark default themes */
+const systemThemes = themeRegistry.getSystemThemes()
 const themeOptions = [
   { value: 'system' as const, labelKey: 'toolbar.themeSystem', icon: MonitorIcon },
-  { value: 'light' as const, labelKey: 'toolbar.themeLight', icon: SunIcon },
-  { value: 'dark' as const, labelKey: 'toolbar.themeDark', icon: MoonIcon },
+  { value: systemThemes.light, labelKey: 'toolbar.themeLight', icon: SunIcon },
+  { value: systemThemes.dark, labelKey: 'toolbar.themeDark', icon: MoonIcon },
 ]
 
 /** Trigger button icon follows the current theme preference */

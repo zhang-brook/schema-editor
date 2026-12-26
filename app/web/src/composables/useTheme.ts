@@ -1,43 +1,47 @@
 import { ref } from 'vue'
+import { themeRegistry } from '@/theme'
+import { applyThemePreference } from '@/theme/apply'
+import type { ThemePreference } from '@/theme'
 
-/** Theme preference: system follows the OS, the rest are fixed themes */
-export type ThemePreference = 'system' | 'light' | 'dark'
+/** Theme preference: `system` follows the OS light/dark mode, any other value is a registered theme id */
+export type { ThemePreference }
 export type ResolvedTheme = 'light' | 'dark'
 
 const THEME_PREF = 'schema-editor.theme'
-const PREFERENCES: readonly ThemePreference[] = ['system', 'light', 'dark']
+/** Appearance of the last applied theme; read by the prepaint script in index.html for themes other than system/light/dark */
+const THEME_APPEARANCE_CACHE = 'schema-editor.theme-appearance'
 
-/** Invalid preference values always fall back to system */
+/** Invalid and retired preferences fall back to the default; legacy `light`/`dark` map to the current system defaults */
 export function normalizePreference(value: unknown): ThemePreference {
-  return typeof value === 'string' && (PREFERENCES as readonly string[]).includes(value)
-    ? (value as ThemePreference)
-    : 'system'
+  return themeRegistry.normalizePreference(value)
 }
 
+/** Appearance a preference resolves to (drives `html.dark`, color-scheme and the window chrome) */
 export function resolveTheme(preference: ThemePreference, prefersDark: boolean): ResolvedTheme {
-  if (preference === 'system') return prefersDark ? 'dark' : 'light'
-  return preference
+  return themeRegistry.resolveAppearance(preference, prefersDark)
 }
 
 const darkQuery = typeof window === 'undefined' ? null : window.matchMedia('(prefers-color-scheme: dark)')
 
 function readPreference(): ThemePreference {
-  if (typeof localStorage === 'undefined') return 'system'
+  if (typeof localStorage === 'undefined') return normalizePreference(undefined)
   return normalizePreference(localStorage.getItem(THEME_PREF))
 }
 
 const preference = ref<ThemePreference>(readPreference())
-const resolved = ref<ResolvedTheme>('light')
+const resolved = ref<ResolvedTheme>(resolveTheme(preference.value, darkQuery?.matches ?? false))
 
 function apply() {
-  const isDark = resolveTheme(preference.value, darkQuery?.matches ?? false) === 'dark'
-  resolved.value = isDark ? 'dark' : 'light'
-  document.documentElement.classList.toggle('dark', isDark)
+  const prefersDark = darkQuery?.matches ?? false
+  const theme = applyThemePreference(preference.value, prefersDark)
+  const appearance: ResolvedTheme = theme?.appearance ?? (prefersDark ? 'dark' : 'light')
+  resolved.value = appearance
+  if (typeof localStorage !== 'undefined') localStorage.setItem(THEME_APPEARANCE_CACHE, appearance)
 }
 
 export function setTheme(next: ThemePreference) {
-  preference.value = next
-  if (typeof localStorage !== 'undefined') localStorage.setItem(THEME_PREF, next)
+  preference.value = normalizePreference(next)
+  if (typeof localStorage !== 'undefined') localStorage.setItem(THEME_PREF, preference.value)
   apply()
 }
 

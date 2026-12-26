@@ -1,8 +1,8 @@
 import type { CommonConfig, Schema, Table } from '../../types/schema'
 import type { DatabaseDocument, SchemaDocument } from '../../types/documents'
 import { normalizeInitialData } from '../../utils/initial-data-io'
-import { DEFAULT_UNIFIED_TYPES } from '../../utils/unified-types'
 import { COMMON_FILE, CURRENT_STRUCT_VERSION, ENVIRONMENTS_DIR, INITIAL_DATA_FILE, MIGRATIONS_DIR, OUTPUT_DIR, VERSIONS_DIR } from './layout'
+import { applyCommonDefaults } from './normalization'
 import type { BrowserWorkspaceWriter } from './browser-workspace'
 import { SaveCoordinator, type AutoSaveOptions, type FileChange, type SaveState, type StagedChange, type WorkspaceWriter } from './save-coordinator'
 import { affectedSourceChanges, databasePath, fullSourceChanges, generatedFileChanges, projectOutputPaths, projectSourceFiles, schemaDirectory, schemaPrefix, tableDirectory, type ProjectDocuments } from './project-documents'
@@ -48,12 +48,7 @@ export async function loadWorkspaceDocuments(writer: Pick<BrowserWorkspaceWriter
   if (commonText === undefined) throw new Error(`Missing project document: ${COMMON_FILE}`)
   const common = parseObject<CommonConfig>(commonText, COMMON_FILE)
   if (!common.default_config?.mysql || !common.common_used_fields) throw new Error(`Invalid project document: ${COMMON_FILE}`)
-  common.default_config.postgresql ??= { quote_identifiers: true }
-  common.default_config.sqlite ??= { quote_identifiers: true }
-  for (const field of Object.values(common.common_used_fields)) {
-    if (field.field_type === '') delete field.field_type
-  }
-  if (!common.unified_types?.length) common.unified_types = JSON.parse(JSON.stringify(DEFAULT_UNIFIED_TYPES))
+  applyCommonDefaults(common)
   const project: ProjectDocuments = { common, schemas: [], initialData: new Map() }
   const paths = await writer.listFiles(schemaPrefix.slice(0, -1))
   const metadataPaths = paths.filter(path => /^current\/schemas\/[^/]+\/schema\.json$/.test(path))

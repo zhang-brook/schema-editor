@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { normalizePreference, resolveTheme } from './useTheme'
-import { themeRegistry } from '@/theme'
+import { DEFAULT_THEME_PREFERENCE, themeRegistry } from '@/theme'
 
 describe('theme preference', () => {
   const systemDefaults = themeRegistry.getSystemThemes()
@@ -24,9 +24,9 @@ describe('theme preference', () => {
   })
 
   it('invalid preference values fall back to the default', () => {
-    expect(normalizePreference('sepia')).toBe('system')
-    expect(normalizePreference(undefined)).toBe('system')
-    expect(normalizePreference(null)).toBe('system')
+    expect(normalizePreference('sepia')).toBe(DEFAULT_THEME_PREFERENCE)
+    expect(normalizePreference(undefined)).toBe(DEFAULT_THEME_PREFERENCE)
+    expect(normalizePreference(null)).toBe(DEFAULT_THEME_PREFERENCE)
     expect(normalizePreference('dark')).toBe(systemDefaults.dark)
     expect(normalizePreference('instrument')).toBe('instrument')
   })

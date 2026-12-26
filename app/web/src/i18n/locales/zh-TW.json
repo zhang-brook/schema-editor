@@ -378,7 +378,23 @@
     "commentOptionValue": "值",
     "commentOptionLabelPlaceholder": "如：啟用",
     "commentOptionValuePlaceholder": "通用值",
-    "commentOptionAdd": "新增選項"
+    "commentOptionAdd": "新增選項",
+    "preset": "欄位顯示",
+    "presetCompact": "精簡",
+    "presetStandard": "標準",
+    "presetFull": "全部",
+    "scrollHint": "橫向捲動檢視全部欄位",
+    "filterPlaceholder": "篩選欄位…",
+    "filterEmpty": "沒有符合的欄位",
+    "copyDefault": "複製預設值",
+    "copiedDefault": "已複製：{value}",
+    "expandRow": "展開欄位詳情",
+    "collapseRow": "收起欄位詳情",
+    "dragHint": "拖曳排序",
+    "moveUp": "上移",
+    "moveDown": "下移",
+    "deleteField": "刪除欄位",
+    "commonFieldHint": "公共欄位（來自公共設定）"
   },
   "indexTable": {
     "indexes": "索引",
@@ -414,7 +430,8 @@
     "ldNotEnabled": "未生效：專案配置未啟用邏輯刪除",
     "ldNoField": "未生效：未配置邏輯刪除欄位",
     "ldFieldMissing": "未生效：本表不存在欄位 {field}",
-    "ldNotUnique": "未生效：該方言下不是唯一索引"
+    "ldNotUnique": "未生效：該方言下不是唯一索引",
+    "deleteIndex": "刪除索引"
   },
   "logicalDelete": {
     "title": "邏輯刪除",

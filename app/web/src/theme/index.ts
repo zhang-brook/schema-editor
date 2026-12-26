@@ -14,8 +14,9 @@ export const builtinThemes = [blueprintTheme, paperTheme, instrumentTheme, class
 
 for (const theme of builtinThemes) themeRegistry.register(theme)
 
-// Until the brand themes become the default, "follow system" keeps resolving to the legacy palettes.
-themeRegistry.setSystemThemes({ light: classicLightTheme.id, dark: classicDarkTheme.id })
+// Brand themes are the defaults: "follow system" resolves to blueprint (light) / instrument (dark).
+// The legacy palettes stay registered as hidden themes so older stored preferences still resolve.
+themeRegistry.setSystemThemes({ light: blueprintTheme.id, dark: instrumentTheme.id })
 
 export {
   DEFAULT_THEME_PREFERENCE,

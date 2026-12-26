@@ -76,5 +76,5 @@ export function useColumnResize(storageKey: string, columns: ResizableColumn[]) 
     window.addEventListener('pointercancel', onEnd)
   }
 
-  return { widthStyle, onResizeStart }
+  return { widths, widthStyle, onResizeStart }
 }

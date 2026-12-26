@@ -378,7 +378,23 @@
     "commentOptionValue": "Value",
     "commentOptionLabelPlaceholder": "e.g. Enabled",
     "commentOptionValuePlaceholder": "common value",
-    "commentOptionAdd": "Add Option"
+    "commentOptionAdd": "Add Option",
+    "preset": "Columns",
+    "presetCompact": "Compact",
+    "presetStandard": "Standard",
+    "presetFull": "All",
+    "scrollHint": "Scroll horizontally to view all columns",
+    "filterPlaceholder": "Filter fields…",
+    "filterEmpty": "No matching fields",
+    "copyDefault": "Copy default",
+    "copiedDefault": "Copied: {value}",
+    "expandRow": "Expand field details",
+    "collapseRow": "Collapse field details",
+    "dragHint": "Drag to reorder",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "deleteField": "Delete field",
+    "commonFieldHint": "Common field (from shared config)"
   },
   "indexTable": {
     "indexes": "Indexes",
@@ -414,7 +430,8 @@
     "ldNotEnabled": "Not applied: logical delete not enabled in project config",
     "ldNoField": "Not applied: no delete flag field configured",
     "ldFieldMissing": "Not applied: field {field} not found in this table",
-    "ldNotUnique": "Not applied: not a unique index for this dialect"
+    "ldNotUnique": "Not applied: not a unique index for this dialect",
+    "deleteIndex": "Delete index"
   },
   "logicalDelete": {
     "title": "Logical Delete",

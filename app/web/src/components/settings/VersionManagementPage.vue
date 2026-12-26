@@ -713,7 +713,9 @@ onMounted(() => {
   flex: 1;
   flex-direction: column;
   width: 100%;
+  min-width: 0;
   min-height: 100%;
+  box-sizing: border-box;
 }
 
 .ps-version-tabs {
@@ -780,17 +782,34 @@ onMounted(() => {
 
 .ps-create-row {
   display: flex;
+  align-items: center;
   gap: 8px;
   margin-bottom: 12px;
 }
 
+.ps-create-row .btn {
+  flex: none;
+  white-space: nowrap;
+}
+
 .ps-input {
-  flex: 1;
-  padding: 5px 8px;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 30px;
+  padding: 0 9px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--fg);
   font-size: 13px;
   font-family: inherit;
+  outline: none;
+  box-sizing: border-box;
+}
+
+.ps-input:focus {
+  border-color: var(--accent);
+  box-shadow: var(--focus-ring);
 }
 
 .ps-empty-sm {
@@ -810,11 +829,18 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   padding: 8px 10px;
   border: 1px solid var(--border-muted);
-  border-radius: 5px;
+  border-radius: var(--radius);
+  background: var(--surface);
   margin-bottom: 6px;
   cursor: pointer;
+  transition: border-color 0.12s ease, background 0.12s ease;
+}
+
+.ps-list-item:hover {
+  border-color: var(--border-strong);
 }
 
 .ps-list-item.active {
@@ -825,6 +851,8 @@ onMounted(() => {
 .ps-list-info {
   display: flex;
   flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
 }
 
 .ps-list-name {
@@ -1114,10 +1142,12 @@ onMounted(() => {
 }
 
 .ps-version-list {
-  width: 280px;
-  min-width: 260px;
+  width: 304px;
+  min-width: 0;
   flex-shrink: 0;
+  box-sizing: border-box;
   padding: 16px;
+  overflow-x: hidden;
   overflow-y: auto;
   border-right: 1px solid var(--border);
   background: var(--surface-2);
@@ -1180,9 +1210,9 @@ onMounted(() => {
 .ps-bp-tree {
   flex: 1;
   min-height: 0;
-  overflow-y: auto;
-  border: 1px solid var(--border-muted);
-  border-radius: 5px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
   padding: 8px;
   background: var(--surface-2);
 }

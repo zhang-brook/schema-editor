@@ -378,7 +378,23 @@
     "commentOptionValue": "值",
     "commentOptionLabelPlaceholder": "如：启用",
     "commentOptionValuePlaceholder": "通用值",
-    "commentOptionAdd": "添加选项"
+    "commentOptionAdd": "添加选项",
+    "preset": "列显示",
+    "presetCompact": "精简",
+    "presetStandard": "标准",
+    "presetFull": "全部",
+    "scrollHint": "横向滚动查看全部列",
+    "filterPlaceholder": "筛选字段…",
+    "filterEmpty": "没有匹配的字段",
+    "copyDefault": "复制默认值",
+    "copiedDefault": "已复制：{value}",
+    "expandRow": "展开字段详情",
+    "collapseRow": "收起字段详情",
+    "dragHint": "拖动排序",
+    "moveUp": "上移",
+    "moveDown": "下移",
+    "deleteField": "删除字段",
+    "commonFieldHint": "公共字段（来自公共配置）"
   },
   "indexTable": {
     "indexes": "索引",
@@ -414,7 +430,8 @@
     "ldNotEnabled": "未生效：项目配置未启用逻辑删除",
     "ldNoField": "未生效：未配置逻辑删除字段",
     "ldFieldMissing": "未生效：本表不存在字段 {field}",
-    "ldNotUnique": "未生效：该方言下不是唯一索引"
+    "ldNotUnique": "未生效：该方言下不是唯一索引",
+    "deleteIndex": "删除索引"
   },
   "logicalDelete": {
     "title": "逻辑删除",

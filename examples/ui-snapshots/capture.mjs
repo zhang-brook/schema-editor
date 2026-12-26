@@ -25,11 +25,18 @@ const argText = (name, fallback) => {
 const outDir = resolve(repoRoot, argText('out', '.fixtures/ui-snapshots/current'))
 const theme = argText('theme', 'light')
 const onlyScreens = argText('screens', '')
+const preset = argText('preset', 'standard')
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms))
 
 const ALL_SCREENS = [
   { name: 'structure', width: 1920, height: 1080, setup: '' },
   { name: 'structure-narrow', width: 1360, height: 900, setup: '' },
+  {
+    name: 'structure-detail',
+    width: 1360,
+    height: 1500,
+    setup: `document.querySelectorAll('.fields-table tbody tr.data-row')[6]?.querySelector('.expand-btn')?.click()`
+  },
   { name: 'settings-project', width: 1920, height: 1080, setup: `store.selectSettingsTab('project')` },
   { name: 'settings-version', width: 1920, height: 1080, setup: `store.selectSettingsTab('version')` },
   {
@@ -170,7 +177,7 @@ async function main() {
     localStorage.setItem('schema-editor-locale', 'en')
     localStorage.setItem('schema-editor.theme', ${JSON.stringify(theme)})
     localStorage.setItem('schema-editor.structureSidebarWidth', '250')
-    localStorage.setItem('schema-editor.fieldTableColWidths', JSON.stringify({ name: 130, type: 180, length: 80, scale: 80, default: 175, comment: 190 }))
+    localStorage.setItem('schema-editor.fieldTablePreset', ${JSON.stringify(preset)})
     return true
   })()`)
   await evaluate(`location.reload()`)

@@ -249,14 +249,22 @@ watch(() => props.modelValue, () => {
           @update:model-value="updateColumn(idx, 'sort_order', $event)"
         />
         <button
-          class="btn btn-sm override-toggle"
+          type="button"
+          class="btn-icon override-toggle"
           :class="{ active: expandedOverrides.has(idx) }"
           @click="toggleOverride(idx)"
           :title="$t('fieldTable.dbOverrides')"
-        >▶</button>
+          :aria-expanded="expandedOverrides.has(idx)"
+        >
+          <svg class="override-icon" width="10" height="10" viewBox="0 0 12 12" aria-hidden="true">
+            <path d="M4 2.5L8 6l-4 3.5z" fill="currentColor" />
+          </svg>
+        </button>
         <button
-          class="btn btn-sm btn-danger"
+          type="button"
+          class="btn-icon btn-icon--danger"
           @click="removeColumn(idx)"
+          :title="$t('fieldTable.deleteField')"
         >×</button>
       </div>
       <!-- Per-db override section -->
@@ -297,7 +305,7 @@ watch(() => props.modelValue, () => {
       @dragleave="onColDragLeaveTail"
       @drop="onColDropTail"
     ></div>
-    <button class="btn btn-sm btn-add-col" @click="addColumn">
+    <button type="button" class="btn btn-sm btn-add-col" @click="addColumn">
       + {{ $t('indexColumnsEditor.addColumn') }}
     </button>
   </div>
@@ -358,54 +366,77 @@ watch(() => props.modelValue, () => {
 }
 
 .sort-select {
-  width: 65px;
-  padding: 2px 3px;
-  font-size: 11px;
+  width: 78px;
+  flex: none;
+  font-size: 11.5px;
+}
+
+.sort-select :deep(.se-select-chevron) {
+  width: 8px;
+  height: 8px;
 }
 
 .override-toggle {
-  font-size: 8px;
-  padding: 2px 4px;
-  transition: transform .15s;
-  line-height: 1;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.override-icon {
+  transition: transform .15s ease;
 }
 
 .override-toggle.active {
+  color: var(--accent);
+}
+
+.override-toggle.active .override-icon {
   transform: rotate(90deg);
-  background: var(--accent-subtle);
-  border-color: var(--accent);
 }
 
 .column-override {
-  padding: 4px 0 2px 0;
+  padding: 6px 0 2px 0;
 }
 
 .db-override-grid {
   display: flex;
-  gap: 12px;
+  gap: 8px;
 }
 
 .db-override-group {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
   flex: 1;
+  min-width: 0;
+}
+
+.db-override-group :deep(.se-select-trigger) {
+  height: 26px;
+  font-size: 11.5px;
 }
 
 .db-label {
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 600;
+  letter-spacing: 0.04em;
   color: var(--fg-muted);
   text-transform: uppercase;
 }
 
-/* Reuse the existing IndexTable styles */
-
 .btn-add-col {
   align-self: flex-start;
-  margin-top: 2px;
+  height: 22px;
+  padding: 0 7px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: transparent;
   color: var(--accent);
-  border-color: var(--accent);
+  font-size: 11px;
+  line-height: 1;
 }
 
 .btn-add-col:hover {

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { applyTheme } from './apply'
-import { contrastRatio, createThemeRegistry, themeCssVars, tokenCssVar, validateTheme } from './registry'
+import { DEFAULT_THEME_PREFERENCE, contrastRatio, createThemeRegistry, themeCssVars, tokenCssVar, validateTheme } from './registry'
 import { TOKEN_KEYS, type ThemeManifest } from './types'
 import { builtinThemes } from './index'
 
@@ -101,7 +101,7 @@ describe('theme registry', () => {
     expect(registry.normalizePreference('light')).toBe('day')
     expect(registry.normalizePreference('dark')).toBe('night')
     expect(registry.normalizePreference('classic-light')).toBe('day')
-    expect(registry.normalizePreference('missing')).toBe('system')
+    expect(registry.normalizePreference('missing')).toBe(DEFAULT_THEME_PREFERENCE)
   })
 })
 

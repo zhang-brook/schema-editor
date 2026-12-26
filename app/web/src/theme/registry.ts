@@ -3,8 +3,8 @@ import { TOKEN_KEYS, type ThemeAppearance, type ThemeManifest, type ThemeTokens 
 /** Theme preference: `system` follows the OS light/dark mode, any other value is a registered theme id */
 export type ThemePreference = string
 
-/** Default preference before any theme has been chosen (`blueprint` once the brand themes are the default) */
-export const DEFAULT_THEME_PREFERENCE: ThemePreference = 'system'
+/** Default preference before any theme has been chosen: the brand `blueprint` theme */
+export const DEFAULT_THEME_PREFERENCE: ThemePreference = 'blueprint'
 
 export const SYSTEM_THEME_PREFERENCE = 'system'
 

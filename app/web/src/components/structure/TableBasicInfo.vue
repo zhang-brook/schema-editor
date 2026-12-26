@@ -102,12 +102,8 @@ const partitionExpression = computed({
 </script>
 
 <template>
-  <!-- Table Basic Info -->
+  <!-- Table Basic Info: the table name/schema already live in the toolbar breadcrumb, so this card is a pure property panel -->
   <div class="section-card">
-    <div class="section-header">
-      {{ $t('tableEditor.table') }} {{ store.currentTable?.name }}
-      <span class="badge" v-if="store.currentSchema">{{ store.currentSchema.schema }}</span>
-    </div>
     <div class="section-body">
       <div class="form-row name-row">
         <div class="form-group">

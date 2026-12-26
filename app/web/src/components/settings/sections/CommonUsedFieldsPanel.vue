@@ -206,7 +206,7 @@ function toggleCommonFieldExpand(fieldName: string) {
                 <span class="quote-help-icon" :title="$t('fieldTable.onUpdateHint')">?</span>
               </th>
               <th>{{ $t('commonConfig.fields.comment') }}</th>
-              <th style="width:90px;"></th>
+              <th class="col-actions" style="width:84px;"></th>
             </tr>
           </thead>
           <tbody>
@@ -392,16 +392,18 @@ function toggleCommonFieldExpand(fieldName: string) {
                 <input class="table-input" :value="field.comment" @input="updateField(field, { comment: ($event.target as HTMLInputElement).value }, true)" style="min-width:80px;" />
               </td>
               <!-- delete / move -->
-              <td style="min-width: 80px;">
-                <div class="move-btns">
-                  <button class="move-btn" @click="moveCommonFieldUp(localFields.indexOf(field))" :disabled="localFields.indexOf(field) === 0">↑</button>
-                  <button class="move-btn" @click="moveCommonFieldDown(localFields.indexOf(field))" :disabled="localFields.indexOf(field) === localFields.length - 1">↓</button>
+              <td class="col-actions">
+                <div class="row-actions">
+                  <button type="button" class="btn-icon" :disabled="localFields.indexOf(field) === 0" :title="$t('commonConfig.moveUp')" :aria-label="$t('commonConfig.moveUp')" @click="moveCommonFieldUp(localFields.indexOf(field))">↑</button>
+                  <button type="button" class="btn-icon" :disabled="localFields.indexOf(field) === localFields.length - 1" :title="$t('commonConfig.moveDown')" :aria-label="$t('commonConfig.moveDown')" @click="moveCommonFieldDown(localFields.indexOf(field))">↓</button>
+                  <button
+                    type="button"
+                    class="btn-icon btn-icon--danger"
+                    @click="handleDelete(field.field_name)"
+                    :title="$t('commonConfig.deleteField')"
+                    :aria-label="$t('commonConfig.deleteField')"
+                  >&times;</button>
                 </div>
-                <button
-                  class="btn btn-sm btn-danger"
-                  @click="handleDelete(field.field_name)"
-                  :title="$t('commonConfig.deleteField')"
-                >&times;</button>
               </td>
             </tr>
             <!-- Expand row: database dialect overrides -->
@@ -487,11 +489,26 @@ function toggleCommonFieldExpand(fieldName: string) {
   text-decoration: underline;
 }
 
-/* Button styles */
+/* Row actions: quiet icon buttons, delete turns red on hover */
+.col-actions {
+  text-align: center;
+}
 
-.move-btns {
-  display: inline-flex;
-  margin-right: 4px;
+.row-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+}
+
+.row-actions .btn-icon {
+  font-size: 13px;
+  line-height: 1;
+}
+
+.btn-icon--danger:hover:not(:disabled) {
+  background: var(--danger-subtle);
+  color: var(--danger);
 }
 
 /* Type cell with unified type select + custom input */

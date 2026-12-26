@@ -137,8 +137,8 @@ function sqliteValue(ut: UnifiedTypeDefinition, key: 'type' | 'length' | 'scale'
               <th>{{ $t('commonConfig.unifiedTypes.sqliteLength') }}</th>
               <th>{{ $t('commonConfig.unifiedTypes.sqliteScale') }}</th>
               <th style="width:60px;">{{ $t('commonConfig.unifiedTypes.quoteDefault') }}</th>
-              <th style="width:100px;">{{ $t('commonConfig.unifiedTypes.defaultInput') }}</th>
-              <th style="width:90px;"></th>
+              <th style="width:136px;">{{ $t('commonConfig.unifiedTypes.defaultInput') }}</th>
+              <th class="col-actions" style="width:84px;"></th>
             </tr>
           </thead>
           <tbody>
@@ -261,16 +261,18 @@ function sqliteValue(ut: UnifiedTypeDefinition, key: 'type' | 'length' | 'scale'
                   @update:model-value="store.updateUnifiedType(ut.name, { default_input: $event === 'boolean' ? 'boolean' : undefined })"
                 />
               </td>
-              <td style="min-width: 90px;">
-                <div class="move-btns" style="display:inline-flex; margin-right:2px;">
-                  <button class="move-btn" @click="moveUnifiedTypeUp(idx)" :disabled="idx === 0">↑</button>
-                  <button class="move-btn" @click="moveUnifiedTypeDown(idx)" :disabled="idx === localUnifiedTypes.length - 1">↓</button>
+              <td class="col-actions">
+                <div class="row-actions">
+                  <button type="button" class="btn-icon" @click="moveUnifiedTypeUp(idx)" :disabled="idx === 0" :title="$t('commonConfig.moveUp')" :aria-label="$t('commonConfig.moveUp')">↑</button>
+                  <button type="button" class="btn-icon" @click="moveUnifiedTypeDown(idx)" :disabled="idx === localUnifiedTypes.length - 1" :title="$t('commonConfig.moveDown')" :aria-label="$t('commonConfig.moveDown')">↓</button>
+                  <button
+                    type="button"
+                    class="btn-icon btn-icon--danger"
+                    @click="handleDeleteUnifiedType(idx)"
+                    :title="$t('commonConfig.deleteType')"
+                    :aria-label="$t('commonConfig.deleteType')"
+                  >&times;</button>
                 </div>
-                <button
-                  class="btn btn-sm btn-danger"
-                  @click="handleDeleteUnifiedType(idx)"
-                  :title="$t('commonConfig.deleteType')"
-                >&times;</button>
               </td>
             </tr>
             <!-- Tail drop zone -->
@@ -296,33 +298,48 @@ function sqliteValue(ut: UnifiedTypeDefinition, key: 'type' | 'length' | 'scale'
 
 <style scoped>
 .new-field-input {
-  width: 150px;
-  padding: 3px 6px;
-  font-size: 11px;
+  width: 160px;
+  height: 28px;
+  font-size: 12px;
 }
 
 .common-fields-table tbody tr:hover {
   background: var(--surface-2);
 }
 
-/* Button styles */
+/* Row actions: quiet icon buttons, delete turns red on hover */
+.col-actions {
+  text-align: center;
+}
 
-.move-btns {
-  display: inline-flex;
-  margin-right: 4px;
+.row-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+}
+
+.row-actions .btn-icon {
+  font-size: 13px;
+  line-height: 1;
+}
+
+.btn-icon--danger:hover:not(:disabled) {
+  background: var(--danger-subtle);
+  color: var(--danger);
 }
 
 /* Drag-and-drop styles */
 .drag-handle-cell {
   cursor: grab;
   text-align: center;
-  padding: 4px 6px !important;
+  padding: 4px 4px !important;
   user-select: none;
 }
 
 .drag-handle {
-  color: var(--border);
-  font-size: 18px;
+  color: var(--border-strong);
+  font-size: 13px;
   letter-spacing: -2px;
   line-height: 1;
   transition: color .15s;

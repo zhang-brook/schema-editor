@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { Index } from 'schema-editor-core/types/schema'
 import { useEditorStore } from '@/stores/editor'
 import AppSelect from '@/components/ui/AppSelect.vue'
+import AppButton from '@/components/ui/AppButton.vue'
 import { useColumnResize } from '@/composables/useColumnResize'
 import IndexColumnsEditor from './IndexColumnsEditor.vue'
 import type { SqlDialect } from 'schema-editor-core/utils/sql-generator/shared'
@@ -20,18 +21,59 @@ function indexOverrideType(index: Index, db: SqlDialect): string {
   return typeof value === 'string' ? value : ''
 }
 
+/** Text shown in an override input (empty string when unset) */
+function overrideText(index: Index, db: SqlDialect, key: string): string {
+  const value = store.getIndexOverrideValue(index, db, key)
+  return value === '' || value == null ? '' : String(value)
+}
+
 // Resizable columns: widths reuse the last adjustment (default width if never adjusted)
 const { widthStyle, onResizeStart } = useColumnResize('schema-editor.indexTableColWidths', [
-  { key: 'name', min: 260, defaultWidth: 320 },
-  { key: 'type', min: 96, defaultWidth: 100 },
-  { key: 'columns', min: 250, defaultWidth: 270 },
-  { key: 'comment', min: 120, defaultWidth: 150 },
+  { key: 'name', min: 240, defaultWidth: 320 },
+  { key: 'type', min: 92, defaultWidth: 100 },
+  { key: 'columns', min: 250, defaultWidth: 290 },
+  { key: 'comment', min: 120, defaultWidth: 160 },
 ])
 
 const availableFieldNames = computed(() => {
   if (!store.currentTable) return []
   return store.currentTable.fields.map(f => f.field_name)
 })
+
+// ===== Horizontal scroll state =====
+const scroller = ref<HTMLElement | null>(null)
+const canScrollLeft = ref(false)
+const canScrollRight = ref(false)
+/** Visible viewport width; expanded detail rows are clamped to it so they never hide behind horizontal scroll */
+const viewportWidth = ref(0)
+
+function updateScrollState() {
+  const el = scroller.value
+  if (!el) return
+  canScrollLeft.value = el.scrollLeft > 1
+  canScrollRight.value = el.scrollLeft + el.clientWidth < el.scrollWidth - 1
+  viewportWidth.value = el.clientWidth
+}
+
+let resizeObserver: ResizeObserver | null = null
+
+onMounted(() => {
+  updateScrollState()
+  if (scroller.value && typeof ResizeObserver !== 'undefined') {
+    resizeObserver = new ResizeObserver(updateScrollState)
+    resizeObserver.observe(scroller.value)
+  }
+})
+
+onBeforeUnmount(() => resizeObserver?.disconnect())
+
+watch(() => [store.currentTable?.indexes.length, store.expandedIndexes.size], () => {
+  void nextTick(updateScrollState)
+})
+
+function indexKeyOf(index: Index, iIdx: number): string {
+  return store.indexKey(store.currentSchema!, store.currentTable!, index, iIdx)
+}
 
 // ===== Logical delete awareness =====
 
@@ -221,21 +263,31 @@ function onDropTail(e: DragEvent) {
   if (fromIdx === arr.length - 1) return
   store.moveIndex(store.currentTable, fromIdx, arr.length)
 }
+
+const overrideTypeOptions = computed(() => [
+  { value: '', label: t('indexTable.typeSelect') },
+  { value: 'index', label: 'index' },
+  { value: 'unique', label: 'unique' },
+])
 </script>
 
 <template>
   <div class="section-card" v-if="store.currentTable">
     <div class="section-header">
-      {{ $t('indexTable.indexes') }}
+      <span>{{ $t('indexTable.indexes') }}</span>
       <span class="badge">{{ store.currentTable.indexes.length }}</span>
-      <button class="btn btn-sm btn-primary" style="margin-left:auto;" @click="store.addIndex(store.currentTable!)">{{ $t('indexTable.addIndex') }}</button>
+      <AppButton class="header-add" size="sm" variant="primary" @click="store.addIndex(store.currentTable!)">{{ $t('indexTable.addIndex') }}</AppButton>
     </div>
-    <div class="section-body" style="padding: 0; overflow-x: auto;">
+    <div
+      ref="scroller"
+      class="index-scroll"
+      :class="{ 'is-scrolled-left': canScrollLeft, 'is-scrolled-right': canScrollRight }"
+      @scroll.passive="updateScrollState"
+    >
       <table class="indexes-table" v-if="store.currentTable.indexes.length > 0">
         <thead>
           <tr>
-            <th style="width:24px;"></th>
-            <th style="width:30px;"></th>
+            <th class="col-lead"></th>
             <th class="resizable-th" :style="widthStyle('name')">
               {{ $t('indexTable.name') }}
               <span class="col-resizer" @pointerdown="onResizeStart($event, 'name')"></span>
@@ -248,41 +300,51 @@ function onDropTail(e: DragEvent) {
               {{ $t('indexTable.columns') }}
               <span class="col-resizer" @pointerdown="onResizeStart($event, 'columns')"></span>
             </th>
-            <th style="width:96px;">{{ $t('indexTable.using') }}</th>
+            <th style="width:84px;">{{ $t('indexTable.using') }}</th>
             <th class="resizable-th" :style="widthStyle('comment')">
               {{ $t('indexTable.comment') }}
               <span class="col-resizer" @pointerdown="onResizeStart($event, 'comment')"></span>
             </th>
-            <th style="width:70px;" :title="$t('indexTable.activeOnlyTip')">{{ $t('indexTable.activeOnlyShort') }}</th>
-            <th style="width:50px;">{{ $t('indexTable.actions') }}</th>
+            <th class="col-active" style="width:64px;" :title="$t('indexTable.activeOnlyTip')">{{ $t('indexTable.activeOnlyShort') }}</th>
+            <th class="col-actions sticky-right" style="width:84px;">{{ $t('indexTable.actions') }}</th>
           </tr>
         </thead>
         <tbody>
           <template v-for="(index, iIdx) in store.currentTable.indexes" :key="iIdx">
             <tr
+              class="data-row"
+              :class="{ 'index-expanded': store.expandedIndexes.has(indexKeyOf(index, iIdx)) }"
               @dragover="onDragOver"
               @dragleave="onDragLeave"
               @drop="onDrop($event, iIdx)"
             >
-              <td
-                class="drag-handle-cell"
-                draggable="true"
-                @dragstart="onDragStart($event, iIdx)"
-                @dragend="onDragEnd"
-              >
-                <span class="drag-handle" :title="$t('commonConfig.dragToSort')">⋮⋮</span>
+              <td class="col-lead">
+                <span
+                  class="drag-handle"
+                  draggable="true"
+                  :title="$t('commonConfig.dragToSort')"
+                  @dragstart="onDragStart($event, iIdx)"
+                  @dragend="onDragEnd"
+                >⋮⋮</span>
+                <button
+                  type="button"
+                  class="expand-btn"
+                  :class="{ open: store.expandedIndexes.has(indexKeyOf(index, iIdx)) }"
+                  :aria-expanded="store.expandedIndexes.has(indexKeyOf(index, iIdx))"
+                  :title="store.expandedIndexes.has(indexKeyOf(index, iIdx)) ? $t('fieldTable.collapseRow') : $t('fieldTable.expandRow')"
+                  @click="store.toggleIndexExpand(indexKeyOf(index, iIdx))"
+                >
+                  <svg class="expand-icon" width="10" height="10" viewBox="0 0 12 12" aria-hidden="true">
+                    <path d="M4 2.5L8 6l-4 3.5z" fill="currentColor" />
+                  </svg>
+                </button>
               </td>
-              <td>
-                <span class="expand-toggle" @click="store.toggleIndexExpand(store.indexKey(store.currentSchema!, store.currentTable!, index, iIdx))">
-                  {{ store.expandedIndexes.has(store.indexKey(store.currentSchema!, store.currentTable!, index, iIdx)) ? '▼' : '▶' }}
-                </span>
-              </td>
-              <td>
+              <td class="col-name">
                 <div class="index-name-group">
                   <label class="index-name-custom" :title="$t('indexTable.customNameTip')">
                     <input type="checkbox" class="checkbox checkbox-xs" :checked="!isDefaultName(index)" @change="toggleCustomName(index, ($event.target as HTMLInputElement).checked)">
                     <span>{{ $t('indexTable.customName') }}</span>
-                    <span v-if="isDefaultName(index)">{{ $t('indexTable.autoGeneratedName') }}</span>
+                    <span v-if="isDefaultName(index)" class="auto-name">{{ $t('indexTable.autoGeneratedName') }}</span>
                   </label>
                   <button
                     type="button"
@@ -309,10 +371,10 @@ function onDropTail(e: DragEvent) {
                   >{post}</button>
                 </div>
               </td>
-              <td>
+              <td class="col-type">
                 <AppSelect
                   variant="table"
-                  style="width:80px;"
+                  class="type-select"
                   :model-value="index.type"
                   :options="[
                     { value: 'index', label: 'index' },
@@ -321,94 +383,103 @@ function onDropTail(e: DragEvent) {
                   @update:model-value="updateIndex(index, { type: $event })"
                 />
               </td>
-              <td>
+              <td class="col-columns">
                 <IndexColumnsEditor :model-value="index.columns" :available-fields="availableFieldNames" @update:model-value="updateIndex(index, { columns: $event })" />
               </td>
-              <td>
-                <input class="table-input" :value="index.using" @input="updateIndex(index, { using: ($event.target as HTMLInputElement).value })" style="width:60px;">
+              <td class="col-using">
+                <input class="table-input using-input" :value="index.using" @input="updateIndex(index, { using: ($event.target as HTMLInputElement).value })">
               </td>
-              <td>
-                <input class="table-input" :value="index.comment" @input="updateIndex(index, { comment: ($event.target as HTMLInputElement).value })" :placeholder="$t('indexTable.commentPlaceholder')" style="min-width:100px;">
+              <td class="col-comment">
+                <input class="table-input" :value="index.comment" @input="updateIndex(index, { comment: ($event.target as HTMLInputElement).value })" :placeholder="$t('indexTable.commentPlaceholder')">
               </td>
-              <td>
+              <td class="col-active">
                 <!-- Logical delete awareness toggle: only unique indexes can be checked; exposed inline to avoid omissions -->
                 <label v-if="isUniqueIndex(index)" class="ld-cell" :title="$t('indexTable.activeOnlyTip')">
                   <input type="checkbox" class="checkbox checkbox-sm" :checked="index.active_only === true" @change="setActiveOnly(index, ($event.target as HTMLInputElement).checked)">
                 </label>
                 <span v-else class="ld-na">-</span>
               </td>
-              <td>
-                <div class="move-btns">
-                  <button class="move-btn" @click="store.moveIndexUp(store.currentTable!, iIdx)" :disabled="iIdx === 0" :title="$t('commonConfig.moveUp')">↑</button>
-                  <button class="move-btn" @click="store.moveIndexDown(store.currentTable!, iIdx)" :disabled="iIdx === store.currentTable!.indexes.length - 1" :title="$t('commonConfig.moveDown')">↓</button>
+              <td class="col-actions sticky-right">
+                <div class="row-actions">
+                  <button type="button" class="btn-icon" :disabled="iIdx === 0" :title="$t('commonConfig.moveUp')" :aria-label="$t('commonConfig.moveUp')" @click="store.moveIndexUp(store.currentTable!, iIdx)">↑</button>
+                  <button type="button" class="btn-icon" :disabled="iIdx === store.currentTable!.indexes.length - 1" :title="$t('commonConfig.moveDown')" :aria-label="$t('commonConfig.moveDown')" @click="store.moveIndexDown(store.currentTable!, iIdx)">↓</button>
+                  <button type="button" class="btn-icon btn-icon--danger" :title="$t('indexTable.deleteIndex')" :aria-label="$t('indexTable.deleteIndex')" @click="store.deleteIndex(store.currentTable!, iIdx)">×</button>
                 </div>
-                <button class="btn btn-sm btn-danger" @click="store.deleteIndex(store.currentTable!, iIdx)">×</button>
               </td>
             </tr>
             <!-- Expanded Index Detail -->
-            <tr v-if="store.expandedIndexes.has(store.indexKey(store.currentSchema!, store.currentTable!, index, iIdx))">
-              <td colspan="9">
-                <div class="field-expand-content">
+            <tr v-if="store.expandedIndexes.has(indexKeyOf(index, iIdx))" class="expand-row">
+              <td colspan="8" class="expand-cell">
+                <div class="field-expand-content" :style="viewportWidth ? { width: `${viewportWidth}px` } : undefined">
                   <!-- Resolved name preview -->
                   <div class="expand-section">
                     <div class="expand-section-title">{{ $t('indexTable.resolvedName') }}</div>
-                    <div class="resolved-type-row">
-                      <span class="db-label">MySQL:</span>
-                      <code>{{ store.getResolvedIndexNameForDb(index, store.currentTable!, 'mysql') }}</code>
-                      <span class="db-label" style="margin-left:16px;">PostgreSQL:</span>
-                      <code>{{ store.getResolvedIndexNameForDb(index, store.currentTable!, 'postgresql') }}</code>
-                      <span class="db-label" style="margin-left:16px;">SQLite:</span>
-                      <code>{{ store.getResolvedIndexNameForDb(index, store.currentTable!, 'sqlite') }}</code>
+                    <div class="resolved-list">
+                      <div class="resolved-type-row">
+                        <span class="db-label">MySQL</span>
+                        <code>{{ store.getResolvedIndexNameForDb(index, store.currentTable!, 'mysql') }}</code>
+                      </div>
+                      <div class="resolved-type-row">
+                        <span class="db-label">PostgreSQL</span>
+                        <code>{{ store.getResolvedIndexNameForDb(index, store.currentTable!, 'postgresql') }}</code>
+                      </div>
+                      <div class="resolved-type-row">
+                        <span class="db-label">SQLite</span>
+                        <code>{{ store.getResolvedIndexNameForDb(index, store.currentTable!, 'sqlite') }}</code>
+                      </div>
                     </div>
                   </div>
                   <div class="expand-section">
                     <div class="expand-section-title">{{ $t('indexTable.indexOverrides') }}</div>
-                    <div class="db-override-grid">
-                      <div class="db-override-group">
-                        <div class="db-label">MySQL</div>
-                        <AppSelect
-                          :model-value="indexOverrideType(index, 'mysql')"
-                          :options="[
-                            { value: '', label: $t('indexTable.typeSelect') },
-                            { value: 'index', label: 'index' },
-                            { value: 'unique', label: 'unique' },
-                          ]"
-                          @update:model-value="store.setIndexOverrideValue(index, 'mysql', 'type', $event)"
-                        />
-                        <input class="form-input" placeholder="name" :disabled="isDefaultName(index)" :value="store.getIndexOverrideValue(index, 'mysql', 'name')" @input="store.setIndexOverrideValue(index, 'mysql', 'name', ($event.target as HTMLInputElement).value)">
-                        <input class="form-input" placeholder="using" :value="store.getIndexOverrideValue(index, 'mysql', 'using')" @input="store.setIndexOverrideValue(index, 'mysql', 'using', ($event.target as HTMLInputElement).value)">
-                      </div>
-                      <div class="db-override-group">
-                        <div class="db-label">PostgreSQL</div>
-                        <AppSelect
-                          :model-value="indexOverrideType(index, 'postgresql')"
-                          :options="[
-                            { value: '', label: $t('indexTable.typeSelect') },
-                            { value: 'index', label: 'index' },
-                            { value: 'unique', label: 'unique' },
-                          ]"
-                          @update:model-value="store.setIndexOverrideValue(index, 'postgresql', 'type', $event)"
-                        />
-                        <input class="form-input" placeholder="name" :disabled="isDefaultName(index)" :value="store.getIndexOverrideValue(index, 'postgresql', 'name')" @input="store.setIndexOverrideValue(index, 'postgresql', 'name', ($event.target as HTMLInputElement).value)">
-                      </div>
-                      <div class="db-override-group">
-                        <div class="db-label">SQLite</div>
-                        <AppSelect
-                          :model-value="indexOverrideType(index, 'sqlite')"
-                          :options="[
-                            { value: '', label: $t('indexTable.typeSelect') },
-                            { value: 'index', label: 'index' },
-                            { value: 'unique', label: 'unique' },
-                          ]"
-                          @update:model-value="store.setIndexOverrideValue(index, 'sqlite', 'type', $event)"
-                        />
-                        <input class="form-input" placeholder="name" :disabled="isDefaultName(index)" :value="store.getIndexOverrideValue(index, 'sqlite', 'name')" @input="store.setIndexOverrideValue(index, 'sqlite', 'name', ($event.target as HTMLInputElement).value)">
-                      </div>
+                    <div class="dialect-grid">
+                      <section class="dialect-card">
+                        <header class="dialect-card-head">
+                          <span class="dialect-name">MySQL</span>
+                        </header>
+                        <div class="dialect-overrides dialect-overrides--stack">
+                          <AppSelect
+                            variant="table"
+                            :model-value="indexOverrideType(index, 'mysql')"
+                            :options="overrideTypeOptions"
+                            @update:model-value="store.setIndexOverrideValue(index, 'mysql', 'type', $event)"
+                          />
+                          <input class="form-input" placeholder="name" :disabled="isDefaultName(index)" :value="overrideText(index, 'mysql', 'name')" @input="store.setIndexOverrideValue(index, 'mysql', 'name', ($event.target as HTMLInputElement).value)">
+                          <input class="form-input" placeholder="using" :value="overrideText(index, 'mysql', 'using')" @input="store.setIndexOverrideValue(index, 'mysql', 'using', ($event.target as HTMLInputElement).value)">
+                        </div>
+                      </section>
+                      <section class="dialect-card">
+                        <header class="dialect-card-head">
+                          <span class="dialect-name">PostgreSQL</span>
+                        </header>
+                        <div class="dialect-overrides dialect-overrides--stack">
+                          <AppSelect
+                            variant="table"
+                            :model-value="indexOverrideType(index, 'postgresql')"
+                            :options="overrideTypeOptions"
+                            @update:model-value="store.setIndexOverrideValue(index, 'postgresql', 'type', $event)"
+                          />
+                          <input class="form-input" placeholder="name" :disabled="isDefaultName(index)" :value="overrideText(index, 'postgresql', 'name')" @input="store.setIndexOverrideValue(index, 'postgresql', 'name', ($event.target as HTMLInputElement).value)">
+                        </div>
+                      </section>
+                      <section class="dialect-card">
+                        <header class="dialect-card-head">
+                          <span class="dialect-name">SQLite</span>
+                        </header>
+                        <div class="dialect-overrides dialect-overrides--stack">
+                          <AppSelect
+                            variant="table"
+                            :model-value="indexOverrideType(index, 'sqlite')"
+                            :options="overrideTypeOptions"
+                            @update:model-value="store.setIndexOverrideValue(index, 'sqlite', 'type', $event)"
+                          />
+                          <input class="form-input" placeholder="name" :disabled="isDefaultName(index)" :value="overrideText(index, 'sqlite', 'name')" @input="store.setIndexOverrideValue(index, 'sqlite', 'name', ($event.target as HTMLInputElement).value)">
+                        </div>
+                      </section>
                     </div>
                   </div>
                   <div class="expand-section">
                     <div class="expand-section-title">{{ $t('indexTable.logicalDelete') }}</div>
-                    <label class="index-name-custom" :title="$t('indexTable.activeOnlyTip')">
+                    <label class="index-name-custom ld-toggle" :title="$t('indexTable.activeOnlyTip')">
                       <input type="checkbox" class="checkbox checkbox-sm" :checked="index.active_only === true" @change="setActiveOnly(index, ($event.target as HTMLInputElement).checked)">
                       <span>{{ $t('indexTable.activeOnly') }}</span>
                     </label>
@@ -429,18 +500,24 @@ function onDropTail(e: DragEvent) {
                         @update:model-value="setLdOverride(index, 'mysql_strategy', $event)"
                       />
                     </div>
-                    <div class="resolved-type-row">
-                      <span class="db-label">MySQL:</span>
-                      <code>{{ ldEffect(index, 'mysql') }}</code>
-                      <span class="db-label" style="margin-left:16px;">PostgreSQL:</span>
-                      <code>{{ ldEffect(index, 'postgresql') }}</code>
-                      <span class="db-label" style="margin-left:16px;">SQLite:</span>
-                      <code>{{ ldEffect(index, 'sqlite') }}</code>
+                    <div class="resolved-list">
+                      <div class="resolved-type-row">
+                        <span class="db-label">MySQL</span>
+                        <code>{{ ldEffect(index, 'mysql') }}</code>
+                      </div>
+                      <div class="resolved-type-row">
+                        <span class="db-label">PostgreSQL</span>
+                        <code>{{ ldEffect(index, 'postgresql') }}</code>
+                      </div>
+                      <div class="resolved-type-row">
+                        <span class="db-label">SQLite</span>
+                        <code>{{ ldEffect(index, 'sqlite') }}</code>
+                      </div>
                     </div>
                   </div>
                   <div class="expand-section">
                     <div class="expand-section-title">{{ $t('indexTable.preComment') }}</div>
-                    <input class="form-input" :value="index.pre_comment" @input="updateIndex(index, { pre_comment: ($event.target as HTMLInputElement).value })" :placeholder="$t('indexTable.preCommentPlaceholder')">
+                    <input class="form-input pre-comment" :value="index.pre_comment" @input="updateIndex(index, { pre_comment: ($event.target as HTMLInputElement).value })" :placeholder="$t('indexTable.preCommentPlaceholder')">
                   </div>
                 </div>
               </td>
@@ -454,11 +531,11 @@ function onDropTail(e: DragEvent) {
             @dragleave="onDropTailLeave"
             @drop="onDropTail"
           >
-            <td :colspan="9"></td>
+            <td :colspan="8"></td>
           </tr>
         </tbody>
       </table>
-      <div v-else style="padding: 14px; color: var(--fg-subtle); font-size: 12px; text-align: center;">
+      <div v-else class="index-empty">
         {{ $t('indexTable.empty') }}
       </div>
     </div>
@@ -466,15 +543,148 @@ function onDropTail(e: DragEvent) {
 </template>
 
 <style scoped>
-.indexes-table {
-  border-collapse: collapse;
-  /* Fixed layout: column widths are fully determined by the header widths, so narrowing by dragging takes effect immediately */
-  table-layout: fixed;
+.header-add {
+  margin-left: auto;
 }
 
-.indexes-table th,
+.index-scroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+  background: var(--surface);
+}
+
+.indexes-table {
+  border-collapse: separate;
+  border-spacing: 0;
+  /* Fixed layout: column widths are fully determined by the header widths, so narrowing by dragging takes effect immediately */
+  table-layout: fixed;
+  min-width: 1080px;
+  font-size: 12px;
+}
+
+.indexes-table th {
+  position: relative;
+  height: 34px;
+  padding: 0 10px;
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: middle;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--fg-muted);
+  white-space: nowrap;
+  user-select: none;
+}
+
 .indexes-table td {
+  padding: var(--pad-cell-y) 8px;
+  border-bottom: 1px solid var(--border-muted);
+  vertical-align: middle;
   overflow: hidden;
+}
+
+.indexes-table tbody tr.data-row {
+  --row-bg: var(--surface);
+  background: var(--row-bg);
+  transition: background 0.1s ease;
+}
+
+.indexes-table tbody tr.data-row:hover,
+.indexes-table tbody tr.data-row.index-expanded {
+  --row-bg: var(--surface-2);
+}
+
+.indexes-table th.col-lead {
+  width: 46px;
+}
+
+.indexes-table th.col-actions {
+  text-align: center;
+}
+
+.indexes-table th.col-active {
+  text-align: center;
+}
+
+/* Frozen actions column */
+.sticky-right {
+  position: sticky;
+  right: 0;
+  z-index: 2;
+}
+
+.indexes-table th.sticky-right {
+  z-index: 3;
+  background: var(--surface-2);
+}
+
+.indexes-table td.sticky-right {
+  background: var(--row-bg, var(--surface));
+}
+
+.index-scroll.is-scrolled-right th.sticky-right,
+.index-scroll.is-scrolled-right td.sticky-right {
+  box-shadow: -8px 0 10px -8px color-mix(in srgb, var(--fg) 24%, transparent);
+}
+
+/* Lead cell: drag handle + expand toggle */
+.col-lead {
+  padding-left: 10px !important;
+  padding-right: 2px !important;
+  white-space: nowrap;
+}
+
+.drag-handle {
+  display: inline-block;
+  vertical-align: middle;
+  color: var(--border-strong);
+  font-size: 13px;
+  letter-spacing: -2px;
+  line-height: 1;
+  cursor: grab;
+  user-select: none;
+  padding: 2px 1px;
+  transition: color 0.12s ease;
+}
+
+.data-row:hover .drag-handle {
+  color: var(--fg-subtle);
+}
+
+.expand-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--fg-subtle);
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.expand-btn:hover {
+  background: var(--surface-3);
+  color: var(--fg);
+}
+
+.expand-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.expand-icon {
+  transition: transform 0.12s ease;
+}
+
+.expand-btn.open .expand-icon {
+  transform: rotate(90deg);
 }
 
 /* Three-part index name input: "custom name" checkbox + {pre} badge + core name + {post} badge (always a single line) */
@@ -482,7 +692,7 @@ function onDropTail(e: DragEvent) {
   display: flex;
   align-items: center;
   gap: 4px;
-  min-width: 220px;
+  min-width: 0;
 }
 
 /* "Custom name" checkbox: when unchecked, naming is left to the database / generator defaults */
@@ -502,20 +712,25 @@ function onDropTail(e: DragEvent) {
   cursor: pointer;
 }
 
+.auto-name {
+  color: var(--fg-muted);
+  font-style: italic;
+}
+
 .index-name-affix {
   flex: none;
-  padding: 3px 6px;
+  padding: 2px 6px;
   border-radius: var(--radius-sm);
   background: var(--surface-2);
   color: var(--fg-subtle);
-  border: 1px dashed var(--border);
+  border: 1px dashed var(--border-strong);
   font-size: 11px;
-  font-family: 'Consolas', 'Monaco', monospace;
+  font-family: var(--font-mono);
   white-space: nowrap;
   cursor: pointer;
   user-select: none;
   transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
-  opacity: 0.6;
+  opacity: 0.65;
 }
 
 .index-name-affix:hover {
@@ -524,7 +739,7 @@ function onDropTail(e: DragEvent) {
   opacity: 1;
 }
 
-/* Enabled state (solid blue): the corresponding pre/post affix is added automatically; the disabled state is a gray dashed border */
+/* Enabled state (solid accent): the corresponding pre/post affix is added automatically; the disabled state is a gray dashed border */
 .index-name-affix.is-active {
   background: var(--accent-subtle);
   color: var(--accent);
@@ -537,23 +752,26 @@ function onDropTail(e: DragEvent) {
 .index-name-core {
   flex: 1 1 auto;
   width: auto;
-  min-width: 90px;
+  min-width: 70px;
+  font-family: var(--font-mono);
+  font-size: 12px;
 }
 
-/* Dimmed when "custom name" is unchecked, indicating it does not participate in name resolution */
-.index-name-affix:disabled,
 .index-name-core:disabled {
   opacity: 0.4;
   cursor: not-allowed;
 }
 
-.index-name-affix:disabled:hover {
-  border-color: var(--border);
-  color: var(--fg-subtle);
-  opacity: 0.4;
+.type-select {
+  width: 100%;
 }
 
-/* Inline "only constrain non-deleted rows" toggle */
+.using-input {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+}
+
+/* Inline logical-delete toggle */
 .ld-cell {
   display: flex;
   align-items: center;
@@ -572,62 +790,38 @@ function onDropTail(e: DragEvent) {
   color: var(--fg-subtle);
 }
 
-/* Logical delete override row: field name + MySQL strategy */
-.ld-override-grid {
+/* Row actions: quiet icon buttons, delete turns red on hover */
+.row-actions {
   display: flex;
   align-items: center;
-  gap: 6px;
-  margin: 6px 0;
+  justify-content: center;
+  gap: 1px;
 }
 
-.ld-override-grid .form-input {
-  flex: 1 1 auto;
-  min-width: 120px;
+.row-actions .btn-icon {
+  font-size: 13px;
+  line-height: 1;
 }
 
-/* Resolved name preview (kept consistent with the resolved type preview in FieldTable) */
-.resolved-type-row {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 4px;
+.btn-icon--danger:hover:not(:disabled) {
+  background: var(--danger-subtle);
+  color: var(--danger);
 }
 
-.resolved-type-row code {
-  background: var(--accent-subtle);
-  color: var(--fg);
-  padding: 2px 6px;
-  border-radius: var(--radius-sm);
-  font-size: 11px;
-  font-family: 'Consolas', 'Monaco', monospace;
+.index-empty {
+  padding: 18px 14px;
+  color: var(--fg-subtle);
+  font-size: 12px;
+  text-align: center;
 }
 
 /* Drag-and-drop sorting styles */
-.drag-handle-cell {
-  cursor: grab;
-  text-align: center;
-  padding: 4px 6px !important;
-  user-select: none;
-}
-
-.drag-handle {
-  color: var(--border);
-  font-size: 18px;
-  letter-spacing: -2px;
-  line-height: 1;
-  transition: color .15s;
-}
-
-.drag-handle-cell:hover .drag-handle {
-  color: var(--fg-subtle);
-}
-
 .row-dragging {
   opacity: 0.4;
 }
 
-.drag-over-row {
-  border-top: 2px solid var(--accent) !important;
+.drag-over-row > td {
+  box-shadow: inset 0 2px 0 var(--accent);
 }
 
 .drop-tail-row {
@@ -637,10 +831,163 @@ function onDropTail(e: DragEvent) {
 .drop-tail-row td {
   padding: 0 !important;
   border-bottom: none;
+  background: var(--surface);
 }
 
 .drop-tail-row.drag-over-tail {
-  border-top: 2px solid var(--accent);
+  box-shadow: inset 0 2px 0 var(--accent);
 }
 
+/* ===== Expanded detail ===== */
+.expand-row td.expand-cell {
+  padding: 0;
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--border);
+  overflow: visible;
+}
+
+.field-expand-content {
+  position: sticky;
+  left: 0;
+  box-sizing: border-box;
+  padding: 14px 16px 16px;
+}
+
+.expand-section {
+  margin-bottom: 14px;
+}
+
+.expand-section:last-child {
+  margin-bottom: 0;
+}
+
+.expand-section-title {
+  margin-bottom: 8px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--fg-muted);
+}
+
+.resolved-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.resolved-type-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.resolved-type-row code {
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-subtle);
+  color: var(--fg);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  word-break: break-all;
+}
+
+.db-label {
+  min-width: 78px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--fg-subtle);
+}
+
+.dialect-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.dialect-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.dialect-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.dialect-name {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--fg-muted);
+}
+
+.dialect-overrides {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.dialect-overrides--stack {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.dialect-overrides .form-input {
+  width: 100%;
+  min-width: 0;
+  height: 26px;
+  padding: 0 8px;
+  font-size: 11.5px;
+}
+
+.dialect-overrides :deep(.se-select-trigger) {
+  width: 100%;
+  height: 26px;
+  border-color: var(--border);
+  background: var(--surface);
+  font-size: 11.5px;
+}
+
+.ld-toggle {
+  margin-bottom: 6px;
+  font-size: 12px;
+  color: var(--fg);
+}
+
+.ld-override-grid {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0 8px;
+}
+
+.ld-override-grid .form-input {
+  flex: 1 1 auto;
+  min-width: 120px;
+  height: 28px;
+  font-size: 12px;
+}
+
+.ld-override-grid :deep(.se-select-trigger) {
+  flex: 0 1 240px;
+  height: 28px;
+}
+
+.pre-comment {
+  width: 100%;
+  height: 28px;
+  font-size: 12px;
+}
 </style>

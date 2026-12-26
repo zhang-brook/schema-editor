@@ -20,7 +20,10 @@ export interface ParsedColumn {
   autoIncrement: boolean
   unique: boolean
   primaryKey: boolean
+  /** Raw default value; string literals are stored without their surrounding quotes */
   defaultValue?: string | null
+  /** Whether the default value came from a quoted string literal (the model's quote_default decides whether quotes are emitted) */
+  defaultIsQuotedLiteral?: boolean
   comment?: string
   generatedIdentity?: 'ALWAYS' | 'BY_DEFAULT'
   isCommentedOut: boolean
@@ -544,6 +547,7 @@ function parseColumnDef(state: ParserState): ParsedColumn | null {
   let unique = false
   let primaryKey = false
   let defaultValue: string | undefined
+  let defaultIsQuotedLiteral = false
   let comment: string | undefined
   let generatedIdentity: 'ALWAYS' | 'BY_DEFAULT' | undefined
   let unsigned = false
@@ -576,6 +580,7 @@ function parseColumnDef(state: ParserState): ParsedColumn | null {
     // DEFAULT
     if (state.isKeyword('DEFAULT')) {
       state.advance()
+      defaultIsQuotedLiteral = state.current().type === TokenType.STRING
       defaultValue = parseDefaultValue(state)
       // PostgreSQL allows a type cast on the default value, e.g. DEFAULT '[]'::jsonb
       skipTypeCast(state)
@@ -722,6 +727,7 @@ function parseColumnDef(state: ParserState): ParsedColumn | null {
     unique,
     primaryKey,
     defaultValue,
+    defaultIsQuotedLiteral,
     comment,
     generatedIdentity,
     isCommentedOut: false,
@@ -783,9 +789,9 @@ function parsePrecisionArg(state: ParserState): number | null {
 function parseDefaultValue(state: ParserState): string | undefined {
   const t = state.current()
 
-  // String value
+  // String value — stored without the surrounding quotes; the model's quote_default decides whether they are added back
   if (t.type === TokenType.STRING) {
-    return `'${state.advance().value}'`
+    return state.advance().value
   }
 
   // Number

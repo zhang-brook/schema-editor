@@ -332,6 +332,11 @@ export function convertColumnToField(
   }
   if (column.defaultValue !== undefined && column.defaultValue !== null) {
     field.default = column.defaultValue
+    // A quoted SQL literal is stored unquoted, so make sure it is quoted again on output even when the
+    // field uses a custom (non-unified) type that cannot supply quote_default.
+    if (column.defaultIsQuotedLiteral && field.quote_default === undefined) {
+      field.quote_default = true
+    }
   }
   if (column.onUpdateCurrentTimestamp) {
     field.on_update_current_timestamp = true

@@ -187,7 +187,14 @@ describe('parseCreateTableStatements — PostgreSQL DEFAULT type casts', () => {
 
   it('keeps the constraints that follow the cast', () => {
     expect(table.columns.find(c => c.name === 'redirect_uris')!.notNull).toBe(true)
-    expect(table.columns.find(c => c.name === 'version')!.defaultValue).toBe('0')
+    expect(table.columns.find(c => c.name === 'version')).toMatchObject({ defaultValue: '0', defaultIsQuotedLiteral: false })
+  })
+
+  it('stores string literal defaults without quotes and remembers their literal origin', () => {
+    expect(table.columns.find(c => c.name === 'redirect_uris')).toMatchObject({ defaultValue: '[]', defaultIsQuotedLiteral: true })
+    expect(table.columns.find(c => c.name === 'scopes')!.defaultValue).toBe('["openid"]')
+    expect(table.columns.find(c => c.name === 'token_endpoint_auth_method')!.defaultValue).toBe('none')
+    expect(table.columns.find(c => c.name === 'note')!.defaultValue).toBe('x')
   })
 })
 

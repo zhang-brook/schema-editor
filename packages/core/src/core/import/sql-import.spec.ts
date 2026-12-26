@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import type { CommonConfig } from '../../types/schema'
 import { parseCreateTableStatements, type ParsedTable } from '../../utils/sql-parser'
+import { generateTablePostgreSQL } from '../../utils/sql-generator/postgresql'
 import { DEFAULT_UNIFIED_TYPES } from '../../utils/unified-types'
 import { diskName } from '../workspace/layout'
 import { buildImportedTables, parsedTableToTable, uniqueImportName } from './sql-import'
@@ -31,5 +33,42 @@ describe('SQL import helpers', () => {
     expect(uniqueImportName('schema.json', used, 'table')).toBe('schema.json_1')
     expect(uniqueImportName('CON', used, 'fallback')).toBe('fallback')
     expect(used.has(diskName('fallback'))).toBe(true)
+  })
+
+  it('imports PostgreSQL cast defaults and timestamp with time zone and regenerates them verbatim', () => {
+    const sql = `
+      CREATE TABLE "account"."oidc_client" (
+        "id" bigint NOT NULL,
+        "client_name" varchar(128) NOT NULL DEFAULT '',
+        "redirect_uris" jsonb NOT NULL DEFAULT '[]'::jsonb,
+        "token_endpoint_auth_method" varchar(32) NOT NULL DEFAULT 'none',
+        "require_pkce" boolean NOT NULL DEFAULT TRUE,
+        "create_at" timestamp(3) with time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        CONSTRAINT "pk_oidc_client" PRIMARY KEY ("id")
+      );
+    `
+    const result = parseCreateTableStatements(sql)
+    expect(result.messages).toEqual([])
+    const table = parsedTableToTable(result.tables[0]!, 'postgresql', DEFAULT_UNIFIED_TYPES)
+
+    expect(table.fields.find(f => f.field_name === 'redirect_uris')).toMatchObject({
+      unified_type: 'JSON', not_null: true, default: '[]', quote_default: true,
+    })
+    expect(table.fields.find(f => f.field_name === 'create_at')).toMatchObject({
+      unified_type: 'Timestamp', field_length: 3, default: 'CURRENT_TIMESTAMP',
+    })
+
+    const commonConfig: CommonConfig = {
+      default_config: { table_ddl_mode: 'create', mysql: { database: {}, table: {} }, postgresql: { quote_identifiers: true } },
+      common_used_fields: {},
+      unified_types: DEFAULT_UNIFIED_TYPES,
+    }
+    const ddl = generateTablePostgreSQL(table, 'account', commonConfig)
+    expect(ddl).toContain(`"client_name" VARCHAR(128) NOT NULL DEFAULT ''`)
+    expect(ddl).toContain(`"redirect_uris" JSONB NOT NULL DEFAULT '[]'`)
+    expect(ddl).toContain(`"token_endpoint_auth_method" VARCHAR(32) NOT NULL DEFAULT 'none'`)
+    expect(ddl).toContain(`"require_pkce" BOOLEAN NOT NULL DEFAULT TRUE`)
+    expect(ddl).toContain(`"create_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP`)
+    expect(parseCreateTableStatements(ddl).messages).toEqual([])
   })
 })

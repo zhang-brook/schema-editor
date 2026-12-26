@@ -304,6 +304,55 @@ describe('validateProject — indexes', () => {
     expect(validateProject(project)).toEqual([])
   })
 
+  it('accepts postgresql.where / sqlite.where on indexes (partial-index predicates)', () => {
+    const project = fixture()
+    project.schemas[0]!.tables[0]!.indexes = [
+      {
+        type: 'unique',
+        name: 'uk_email',
+        columns: [{ name: 'email' }],
+        postgresql: { where: 'email IS NOT NULL' },
+        sqlite: { where: 'email IS NOT NULL' },
+      },
+    ]
+    const issues = validateProject(project)
+    expect(codes(issues)).not.toContain('error:unknown-property')
+    expect(issues).toEqual([])
+  })
+
+  it('rejects mysql.where (MySQL has no partial indexes)', () => {
+    const project = fixture()
+    project.schemas[0]!.tables[0]!.indexes = [
+      { type: 'unique', name: 'uk_email', columns: [{ name: 'email' }], mysql: { where: 'email IS NOT NULL' } } as unknown as Table['indexes'][number],
+    ]
+    const issues = validateProject(project)
+    expect(find(issues, 'unknown-property', '/indexes/0/mysql/where')).toHaveLength(1)
+  })
+
+  it('warns when where repeats the logical delete field that active_only already appends', () => {
+    const project = fixture()
+    project.common!.logical_delete = { enabled: true, field: 'deleted_at' }
+    project.schemas[0]!.tables[0]!.fields.push({ field_name: 'deleted_at', field_type: 'datetime' })
+    project.schemas[0]!.tables[0]!.indexes = [
+      {
+        type: 'unique',
+        name: 'uk_email',
+        columns: [{ name: 'email' }],
+        active_only: true,
+        postgresql: { where: 'email IS NOT NULL AND deleted_at IS NULL' },
+        sqlite: { where: 'email IS NOT NULL' },
+      },
+    ]
+    const issues = validateProject(project)
+    expect(find(issues, 'where-includes-logical-delete-field')).toEqual([
+      expect.objectContaining({
+        severity: 'warning',
+        pointer: '/indexes/0/postgresql/where',
+        message: expect.stringContaining('deleted_at'),
+      }),
+    ])
+  })
+
   it('flags duplicate explicit index names in the same table', () => {
     const project = fixture()
     project.schemas[0]!.tables[0]!.indexes = [

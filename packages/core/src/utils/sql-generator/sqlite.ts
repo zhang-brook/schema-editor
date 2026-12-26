@@ -2,7 +2,7 @@ import type { CommonConfig, Schema, Table, Field, InitialData, InitialDataInsert
 import { getTableColumnNames, resolveInitialDataInsertMode, renderCommentBeforeField, renderCommentBeforeTable, resolveField, resolveFieldTypeForDialect, resolveQuoteDefault, formatSqlDefault, getTablePreSql, getTablePostSql, getSchemaPreSql, getSchemaPostSql, fmtPrePostSql, getInitialDataPreSql, getInitialDataPostSql, filterInitialDataRows, buildFieldComment, resolveIndexName } from './shared'
 import { splitColumnForSql } from '../index-column-utils'
 import { resolveDialectOverride } from '../dialect-resolver'
-import { resolveIndexLogicalDelete } from '../logical-delete'
+import { resolveIndexWhere } from '../index-where'
 
 /*
   SQL generator (SQLite dialect)
@@ -149,11 +149,11 @@ export function generateTableSQLite(table: Table, commonConfig: CommonConfig | n
   }
 
   // UNIQUE indexes are defined inside the CREATE TABLE statement (SQLite supports named CONSTRAINT ... UNIQUE)
-  // Exception: logical-delete-aware unique indexes need a WHERE clause, which a table-level CONSTRAINT UNIQUE
-  // does not support, so they fall back to CREATE UNIQUE INDEX ... WHERE after the table (see the regular index loop below)
+  // Exception: partial unique indexes (logical-delete-aware, or carrying a sqlite.where predicate) need a WHERE clause,
+  // which a table-level CONSTRAINT UNIQUE does not support, so they fall back to CREATE UNIQUE INDEX ... WHERE after the table (see the regular index loop below)
   table.indexes.forEach(index => {
     const indexType = resolveDialectOverride(index, 'sqlite', 'type', index.type)
-    if (indexType === 'unique' && !resolveIndexLogicalDelete(index, table, 'sqlite', commonConfig)) {
+    if (indexType === 'unique' && !resolveIndexWhere(index, table, 'sqlite', commonConfig)) {
       const indexName = resolveIndexName(index, 'sqlite', table.name)!
       let def = `  CONSTRAINT ${quoteIdent(indexName, commonConfig)} UNIQUE (${indexColumnList(index.columns, commonConfig)})`
       // SQLite has no COMMENT ON INDEX; index comments are emitted as comment lines
@@ -172,28 +172,23 @@ export function generateTableSQLite(table: Table, commonConfig: CommonConfig | n
   sql += '\n);\n\n'
 
   // Regular indexes are defined below the CREATE TABLE statement
-  // Logical-delete-aware unique indexes are also emitted here: a partial unique index cannot be written as an inline CONSTRAINT
+  // Partial indexes (where and/or logical-delete aware) are also emitted here: they cannot be written as an inline CONSTRAINT
   let hasCreateIndexSql = false
   table.indexes.forEach(index => {
     const indexType = resolveDialectOverride(index, 'sqlite', 'type', index.type)
-    const logicalDelete = indexType === 'unique'
-      ? resolveIndexLogicalDelete(index, table, 'sqlite', commonConfig)
-      : null
+    const where = resolveIndexWhere(index, table, 'sqlite', commonConfig)
+    const isPartialUnique = indexType === 'unique' && where !== ''
 
-    if ((indexType !== 'unique' && (indexType || index.columns)) || logicalDelete) {
+    if ((indexType !== 'unique' && (indexType || index.columns)) || isPartialUnique) {
       if (index.pre_comment) {
         sql += `-- ${index.pre_comment}\n`
       }
       if (index.comment) {
         sql += `-- ${index.comment}\n`
       }
-      // // Partial unique index: documents why it is not declared inline (table-level UNIQUE constraints do not support WHERE)
-      // if (logicalDelete) {
-      //   sql += `-- 部分唯一索引：${logicalDelete.predicate}\n`
-      // }
       const indexName = resolveIndexName(index, 'sqlite', table.name)!
-      const keyword = logicalDelete ? 'CREATE UNIQUE INDEX' : 'CREATE INDEX'
-      const whereClause = logicalDelete ? ` WHERE ${logicalDelete.predicate}` : ''
+      const keyword = indexType === 'unique' ? 'CREATE UNIQUE INDEX' : 'CREATE INDEX'
+      const whereClause = where ? ` WHERE ${where}` : ''
       sql += `${keyword} ${quoteIdent(indexName, commonConfig)} ON ${qTableName} (${indexColumnList(index.columns, commonConfig)})${whereClause};\n`
       hasCreateIndexSql = true
     }

@@ -1,4 +1,4 @@
-import type { CommonConfig, Field } from '../../types/schema'
+import type { CommonConfig, Field, Index, Table } from '../../types/schema'
 import type { ProjectDocuments } from '../workspace/project-documents'
 import { databasePath, schemaDirectory, tableDirectory } from '../workspace/project-documents'
 import {
@@ -9,7 +9,8 @@ import {
   diskName,
   validName,
 } from '../workspace/layout'
-import { ALL_SQL_DIALECTS, resolveField, resolveFieldTypeForDialect, type SqlDialect } from '../../utils/sql-generator/shared'
+import { ALL_SQL_DIALECTS, getTableColumnNames, resolveField, resolveFieldTypeForDialect, type SqlDialect } from '../../utils/sql-generator/shared'
+import { mergeLogicalDelete } from '../../utils/logical-delete'
 import { withCommonDefaults } from '../workspace/normalization'
 import { validateJsonSchema, type JsonSchema, type SchemaKeyword } from './json-schema'
 import commonSchemaJson from '../../../schema/common.schema.json'
@@ -291,6 +292,30 @@ function validateTable(
           pointer: `${pointer}/active_only`,
           message: `active_only only takes effect on unique indexes; this index is not unique for: ${plain.join(', ')}`,
         })
+      }
+    }
+
+    // Partial-index predicate (PostgreSQL / SQLite `where`): when logical delete is active for the same index,
+    // the not-deleted predicate is appended automatically, so naming the logical delete field inside `where` is redundant.
+    if (index.active_only === true) {
+      const ld = mergeLogicalDelete(index as unknown as Index, common)
+      const ldField = (ld.field ?? '').trim()
+      if (ld.enabled === true && ldField !== '' && getTableColumnNames(table as unknown as Table, common).includes(ldField)) {
+        const mentioned = new RegExp(`(^|[^A-Za-z0-9_])${ldField.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^A-Za-z0-9_]|$)`)
+        for (const dialect of dialects) {
+          if (dialect === 'mysql' || indexTypeFor(index, dialect) !== 'unique') continue
+          const override = index[dialect]
+          const where = isRecord(override) && typeof override.where === 'string' ? override.where.trim() : ''
+          if (where !== '' && mentioned.test(where)) {
+            issues.push({
+              severity: 'warning',
+              code: 'where-includes-logical-delete-field',
+              file: tableFile,
+              pointer: `${pointer}/${dialect}/where`,
+              message: `where already mentions the logical delete field "${ldField}"; for active_only unique indexes the not-deleted predicate is appended automatically, so it can be removed from where`,
+            })
+          }
+        }
       }
     }
   })

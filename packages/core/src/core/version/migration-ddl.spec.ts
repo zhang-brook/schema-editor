@@ -67,6 +67,42 @@ describe('generateMigrationDdl: auto_diff table creation', () => {
     expect(out.sqlite).toContain('CREATE INDEX "idx_a" ON "t" ("id");')
   })
 
+  it('emits the partial-index WHERE (where merged with logical delete) for PostgreSQL / SQLite', () => {
+    const idx: Index = {
+      type: 'unique',
+      name: 'uk_client_ref',
+      columns: [{ name: 'client_ref' }],
+      active_only: true,
+      postgresql: { where: 'client_ref IS NOT NULL' },
+      sqlite: { where: 'client_ref IS NOT NULL' },
+    }
+    const out = generateMigrationDdl(
+      migration([{ type: 'auto_diff' }]),
+      diff([{ schema: 'db', tables: [tableDiff('t', 'table_added')] }]),
+      schemas({
+        name: 't',
+        comment: '',
+        fields: [
+          { field_name: 'client_ref', field_type: 'varchar' },
+          { field_name: 'deleted_at', field_type: 'datetime' },
+        ],
+        indexes: [idx],
+      }),
+      {
+        default_config: {
+          mysql: { database: {}, table: { mysql_engine: 'InnoDB', mysql_charset: 'utf8mb4', mysql_collation: 'utf8mb4_general_ci' } },
+          postgresql: { quote_identifiers: true },
+        },
+        common_used_fields: {},
+        logical_delete: { enabled: true, field: 'deleted_at' },
+      },
+    )
+    expect(out.postgresql).toContain('CREATE UNIQUE INDEX "uk_client_ref" ON "db"."t" ("client_ref") WHERE (client_ref IS NOT NULL) AND (deleted_at IS NULL);')
+    expect(out.sqlite).toContain('CREATE UNIQUE INDEX "uk_client_ref" ON "t" ("client_ref") WHERE (client_ref IS NOT NULL) AND (deleted_at IS NULL);')
+    // MySQL has no partial index syntax: the predicate is never emitted as WHERE
+    expect(out.mysql).not.toContain('WHERE')
+  })
+
   it('generates DROP / RENAME for removed and renamed tables respectively', () => {
     const out = generateMigrationDdl(
       migration([{ type: 'auto_diff' }]),

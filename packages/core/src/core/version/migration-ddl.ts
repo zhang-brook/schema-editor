@@ -11,7 +11,7 @@
  * with no schema prefix and no USING clause), so changing column attributes requires a table
  * rebuild; advisory comments are emitted here instead.
  */
-import type { CommonConfig, Field, Index, IndexOverride, Table } from '../../types/schema'
+import type { CommonConfig, Field, Index, IndexOverride, PartialIndexOverride, Table } from '../../types/schema'
 import type { SqlDialect } from '../../utils/sql-generator/shared'
 import {
   resolveFieldTypeForDialect,
@@ -21,6 +21,7 @@ import {
 import { splitColumnForSql } from '../../utils/index-column-utils'
 import { resolveDialectOverride } from '../../utils/dialect-resolver'
 import { buildMysqlActiveExpression, resolveIndexLogicalDelete } from '../../utils/logical-delete'
+import { resolveIndexWhere } from '../../utils/index-where'
 import { fmtPrePostSql } from '../../utils/sql-generator/shared'
 import type {
   FieldDiff,
@@ -236,7 +237,7 @@ function buildIndexDefinition(
   let indexName = index.name
   let indexType = index.type
   let indexUsing = index.using
-  const override = index[dialect] as IndexOverride | undefined
+  const override = index[dialect] as (IndexOverride & PartialIndexOverride) | undefined
   if (override) {
     indexName = override.name || indexName
     indexType = override.type || indexType
@@ -263,8 +264,10 @@ function buildIndexDefinition(
     return quoteIdent(dialect, name, commonConfig) + sortPart
   }).join(', ')
 
-  // MySQL has no partial index syntax; the other dialects append WHERE after the index definition
-  const whereClause = logicalDelete && dialect !== 'mysql' ? ` WHERE ${logicalDelete.predicate}` : ''
+  // MySQL has no partial index syntax; PostgreSQL / SQLite append WHERE after the index definition
+  // (the explicit `where` predicate and the logical-delete predicate merged with AND)
+  const where = resolveIndexWhere(index, table, dialect, commonConfig)
+  const whereClause = where ? ` WHERE ${where}` : ''
 
   const qIndexName = quoteIdent(dialect, indexName, commonConfig)
   const qTable = qualifyTable(dialect, schemaName, tableName, commonConfig)

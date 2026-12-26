@@ -138,6 +138,20 @@ describe('PostgreSQL initial data insert modes', () => {
     )
   })
 
+  it('degrades to ON CONFLICT DO NOTHING when the only unique index is partial (explicit where)', () => {
+    const table = usersTable({
+      fields: [
+        { field_name: 'name', field_type: 'varchar' },
+        { field_name: 'email', field_type: 'varchar' },
+      ],
+      indexes: [{ type: 'unique', columns: [{ name: 'email' }], postgresql: { where: 'email IS NOT NULL' } }],
+    })
+    expect(generateInitialDataPostgreSQL(table, 'app', [{ name: 'Alice', email: 'alice@example.com' }], undefined, null, undefined, 'overwrite')).toBe(
+      '-- ON CONFLICT DO UPDATE requires a primary key or unique index; generated as ON CONFLICT DO NOTHING\n'
+      + 'INSERT INTO "app"."users" ("name", "email") VALUES\n  (\'Alice\', \'alice@example.com\')\nON CONFLICT DO NOTHING;\n',
+    )
+  })
+
   it('resolves primary-key columns from common fields', () => {
     const table = usersTable({
       fields: [

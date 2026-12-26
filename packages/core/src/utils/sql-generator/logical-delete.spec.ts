@@ -117,3 +117,69 @@ describe('SQLite', () => {
     expect(sql).not.toContain('CONSTRAINT "uk_name" UNIQUE')
   })
 })
+
+/**
+ * Partial-index predicate from the dialect override (`postgresql.where` / `sqlite.where`):
+ * the explicit business condition must reach the generated DDL, and when logical delete is also active
+ * the two predicates are combined with AND instead of one silently replacing the other.
+ */
+describe('partial index predicate (where)', () => {
+  it('PostgreSQL: regular index emits CREATE INDEX ... WHERE', () => {
+    const sql = generateTablePostgreSQL(
+      makeTable({ type: 'index', postgresql: { where: 'deleted_at IS NULL' } }),
+      'public',
+      baseCommon,
+    )
+    expect(sql).toContain('CREATE INDEX "uk_name" ON "public"."users" ("name") WHERE deleted_at IS NULL;')
+  })
+
+  it('PostgreSQL: unique index with where moves out of the inline CONSTRAINT and keeps COMMENT ON INDEX once', () => {
+    const common = makeCommon({ enabled: false, field: 'deleted_at' })
+    const sql = generateTablePostgreSQL(
+      makeTable({ comment: 'active only', postgresql: { where: 'is_deleted = 0' } }),
+      'public',
+      common,
+    )
+    expect(sql).not.toContain('CONSTRAINT "uk_name" UNIQUE')
+    expect(sql).toContain('CREATE UNIQUE INDEX "uk_name" ON "public"."users" ("name") WHERE is_deleted = 0;')
+    expect(sql.match(/COMMENT ON INDEX "public"\."uk_name"/g)).toHaveLength(1)
+  })
+
+  it('PostgreSQL: where and logical delete predicate are merged with AND', () => {
+    const common = makeCommon({ enabled: true, field: 'deleted_at' })
+    const sql = generateTablePostgreSQL(
+      makeTable({ active_only: true, postgresql: { type: 'unique', where: 'is_deleted = 0' } }),
+      'public',
+      common,
+    )
+    expect(sql).toContain('CREATE UNIQUE INDEX "uk_name" ON "public"."users" ("name") WHERE (is_deleted = 0) AND (deleted_at IS NULL);')
+  })
+
+  it('SQLite: regular index emits CREATE INDEX ... WHERE', () => {
+    const sql = generateTableSQLite(
+      makeTable({ type: 'index', sqlite: { where: 'deleted_at IS NULL' } }),
+      baseCommon,
+    )
+    expect(sql).toContain('CREATE INDEX "uk_name" ON "users" ("name") WHERE deleted_at IS NULL;')
+  })
+
+  it('SQLite: unique index with where moves out of the inline CONSTRAINT and keeps its comment once', () => {
+    const common = makeCommon({ enabled: false, field: 'deleted_at' })
+    const sql = generateTableSQLite(
+      makeTable({ comment: 'active only', sqlite: { where: 'is_deleted = 0' } }),
+      common,
+    )
+    expect(sql).not.toContain('CONSTRAINT "uk_name" UNIQUE')
+    expect(sql).toContain('CREATE UNIQUE INDEX "uk_name" ON "users" ("name") WHERE is_deleted = 0;')
+    expect(sql.match(/-- active only/g)).toHaveLength(1)
+  })
+
+  it('SQLite: where and logical delete predicate are merged with AND', () => {
+    const common = makeCommon({ enabled: true, field: 'deleted_at' })
+    const sql = generateTableSQLite(
+      makeTable({ active_only: true, sqlite: { type: 'unique', where: 'is_deleted = 0' } }),
+      common,
+    )
+    expect(sql).toContain('CREATE UNIQUE INDEX "uk_name" ON "users" ("name") WHERE (is_deleted = 0) AND (deleted_at IS NULL);')
+  })
+})

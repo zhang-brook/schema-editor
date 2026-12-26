@@ -2,7 +2,7 @@ import type { CommonConfig, Schema, Table, Field, InitialData, InitialDataInsert
 import { getTableColumnNames, getPrimaryKeyColumnNames, resolveInitialDataInsertMode, renderCommentBeforeField, renderCommentBeforeTable, resolveField, resolveFieldTypeForDialect, resolveQuoteDefault, formatSqlDefault, getTablePreSql, getTablePostSql, getSchemaPreSql, getSchemaPostSql, fmtPrePostSql, getInitialDataPreSql, getInitialDataPostSql, filterInitialDataRows, getTablePartitionClause, buildFieldComment, resolveIndexName } from './shared'
 import { splitColumnForSql } from '../index-column-utils'
 import { resolveDialectOverride } from '../dialect-resolver'
-import { resolveIndexLogicalDelete } from '../logical-delete'
+import { resolveIndexWhere } from '../index-where'
 
 /*
   SQL generator
@@ -142,11 +142,11 @@ export function generateTablePostgreSQL(table: Table, schemaName: string, common
   }
 
   // UNIQUE indexes are defined inside the CREATE TABLE statement
-  // Exception: logical-delete-aware unique indexes need a WHERE clause, which PG table-level UNIQUE
-  // constraints do not support, so they fall back to CREATE UNIQUE INDEX ... WHERE after the table (see the regular index loop below)
+  // Exception: partial unique indexes (logical-delete-aware, or carrying a postgresql.where predicate) need a WHERE clause,
+  // which PG table-level UNIQUE constraints do not support, so they fall back to CREATE UNIQUE INDEX ... WHERE after the table (see the regular index loop below)
   table.indexes.forEach(index => {
     const indexType = resolveDialectOverride(index, 'postgresql', 'type', index.type)
-    if (indexType === 'unique' && !resolveIndexLogicalDelete(index, table, 'postgresql', commonConfig)) {
+    if (indexType === 'unique' && !resolveIndexWhere(index, table, 'postgresql', commonConfig)) {
       const indexName = resolveIndexName(index, 'postgresql', table.name)!
       indexDefinitions.push(`  CONSTRAINT ${quoteIdent(indexName, commonConfig)} UNIQUE (${index.columns.map(col => {
         const { name, sortPart } = splitColumnForSql(col, 'postgresql')
@@ -169,25 +169,20 @@ export function generateTablePostgreSQL(table: Table, schemaName: string, common
   sql += ';\n\n'
 
   // Regular indexes are defined below the CREATE TABLE statement
-  // Logical-delete-aware unique indexes are also emitted here: a partial unique index cannot be written as an inline CONSTRAINT
+  // Partial indexes (where and/or logical-delete aware) are also emitted here: they cannot be written as an inline CONSTRAINT
   let hasCreateIndexSql = false
   table.indexes.forEach((index, _i) => {
     const indexType = resolveDialectOverride(index, 'postgresql', 'type', index.type)
-    const logicalDelete = indexType === 'unique'
-      ? resolveIndexLogicalDelete(index, table, 'postgresql', commonConfig)
-      : null
+    const where = resolveIndexWhere(index, table, 'postgresql', commonConfig)
+    const isPartialUnique = indexType === 'unique' && where !== ''
 
-    if ((indexType !== 'unique' && (indexType || index.columns)) || logicalDelete) {
+    if ((indexType !== 'unique' && (indexType || index.columns)) || isPartialUnique) {
       if (index.pre_comment) {
         sql += `-- ${index.pre_comment}\n`
       }
       const indexName = resolveIndexName(index, 'postgresql', table.name)!
-      const keyword = logicalDelete ? 'CREATE UNIQUE INDEX' : 'CREATE INDEX'
-      const whereClause = logicalDelete ? ` WHERE ${logicalDelete.predicate}` : ''
-      // // Partial unique index: documents why it is not declared inline (table-level UNIQUE constraints do not support WHERE)
-      // if (logicalDelete) {
-      //   sql += `-- 部分唯一索引：${logicalDelete.predicate}\n`
-      // }
+      const keyword = indexType === 'unique' ? 'CREATE UNIQUE INDEX' : 'CREATE INDEX'
+      const whereClause = where ? ` WHERE ${where}` : ''
       sql += `${keyword} ${quoteIdent(indexName, commonConfig)} ON ${qSchemaName}.${qTableName} (${index.columns.map(col => {
         const { name, sortPart } = splitColumnForSql(col, 'postgresql')
         return quoteIdent(name, commonConfig) + sortPart
@@ -225,7 +220,7 @@ export function generateTablePostgreSQL(table: Table, schemaName: string, common
     if (!index.comment) return
     const indexType = resolveDialectOverride(index, 'postgresql', 'type', index.type)
     // COMMENT ON INDEX for partial unique indexes is already emitted after CREATE UNIQUE INDEX; skip here to avoid duplicates
-    if (indexType === 'unique' && !resolveIndexLogicalDelete(index, table, 'postgresql', commonConfig)) {
+    if (indexType === 'unique' && !resolveIndexWhere(index, table, 'postgresql', commonConfig)) {
       if (isFirstIndex) {
         isFirstIndex = false
         sql += '\n'
@@ -312,7 +307,8 @@ function resolveConflictTargetColumns(table: Table, commonConfig: CommonConfig |
   for (const index of table.indexes) {
     const indexType = resolveDialectOverride(index, 'postgresql', 'type', index.type)
     if (indexType !== 'unique') continue
-    if (resolveIndexLogicalDelete(index, table, 'postgresql', commonConfig)) continue
+    // Partial unique indexes (explicit `where` and/or logical-delete aware) are skipped: ON CONFLICT inference cannot repeat their WHERE predicate
+    if (resolveIndexWhere(index, table, 'postgresql', commonConfig)) continue
     const names = index.columns.map(col => col.name).filter(Boolean)
     if (names.length > 0) return names
   }

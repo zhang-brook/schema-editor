@@ -73,11 +73,22 @@ export interface FieldOverride {
   default?: JsonValue
 }
 
-// Database-specific override for an index
+// Database-specific override for an index (MySQL: supports USING, no partial-index predicate)
 export interface IndexOverride {
   type?: string
   name?: string
   using?: string  // mysql only
+}
+
+/**
+ * PostgreSQL / SQLite index override: both dialects support partial indexes (`CREATE [UNIQUE] INDEX ... WHERE <predicate>`),
+ * so unlike MySQL the override can carry a predicate. MySQL has no partial-index syntax and keeps plain IndexOverride.
+ */
+export interface PartialIndexOverride {
+  type?: string
+  name?: string
+  /** Partial-index predicate (SQL expression without the WHERE keyword): only rows matching it are indexed */
+  where?: string
 }
 
 /** Implementation strategy for MySQL logical-delete-aware unique indexes */
@@ -174,8 +185,8 @@ export interface Index {
   logical_delete?: LogicalDeleteConfig
   comment?: string
   mysql?: IndexOverride
-  postgresql?: Omit<IndexOverride, 'using'>
-  sqlite?: Omit<IndexOverride, 'using'>
+  postgresql?: PartialIndexOverride
+  sqlite?: PartialIndexOverride
   pre_comment?: string
 }
 

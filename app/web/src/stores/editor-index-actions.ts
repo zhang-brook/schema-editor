@@ -45,7 +45,7 @@ export function createIndexActions(deps: CrudDeps, ctx: ActionContext) {
   function getResolvedIndexNameForDb(index: Index, table: Table, db: SqlDialect) { return resolveIndexName(index, db, table.name) || '-' }
   function getIndexOverrideValue(index: Index, db: SqlDialect, key: string) { return (index[db] as Record<string, unknown> | undefined)?.[key] ?? '' }
   function setIndexOverrideValue(index: Index, db: SqlDialect, key: string, value: unknown) {
-    const next: Record<string, unknown> = cloneValue(index[db] ?? {})
+    const next = cloneValue(index[db] ?? {}) as Record<string, unknown>
     if (value === '' || value == null) delete next[key]
     else next[key] = cloneValue(value)
     ctx.patch(index, { [db]: Object.keys(next).length ? next : undefined }, t('history.editIndexOverride'), () => ctx.indexFiles(index), `index-override:${ctx.objectKey(index)}:${db}:${key}`)

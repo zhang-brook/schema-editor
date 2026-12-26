@@ -293,28 +293,10 @@
           "$ref": "#/$defs/IndexOverride"
         },
         "postgresql": {
-          "type": "object",
-          "properties": {
-            "type": {
-              "type": "string"
-            },
-            "name": {
-              "type": "string"
-            }
-          },
-          "additionalProperties": false
+          "$ref": "#/$defs/PartialIndexOverride"
         },
         "sqlite": {
-          "type": "object",
-          "properties": {
-            "type": {
-              "type": "string"
-            },
-            "name": {
-              "type": "string"
-            }
-          },
-          "additionalProperties": false
+          "$ref": "#/$defs/PartialIndexOverride"
         },
         "pre_comment": {
           "type": "string"
@@ -430,6 +412,23 @@
             "functional",
             "timestamp_union"
           ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "PartialIndexOverride": {
+      "description": "PostgreSQL / SQLite index override: both dialects support partial indexes (`CREATE [UNIQUE] INDEX ... WHERE <predicate>`),\nso unlike MySQL the override can carry a predicate. MySQL has no partial-index syntax and keeps plain IndexOverride.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "where": {
+          "description": "Partial-index predicate (SQL expression without the WHERE keyword): only rows matching it are indexed",
+          "type": "string"
         }
       },
       "additionalProperties": false

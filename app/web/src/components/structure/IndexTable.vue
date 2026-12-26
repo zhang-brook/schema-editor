@@ -10,7 +10,7 @@ import IndexColumnsEditor from './IndexColumnsEditor.vue'
 import type { SqlDialect } from 'schema-editor-core/utils/sql-generator/shared'
 import { getTableColumnNames } from 'schema-editor-core/utils/sql-generator/shared'
 import { resolveDialectOverride } from 'schema-editor-core/utils/dialect-resolver'
-import { buildMysqlActiveExpression, mergeLogicalDelete, resolveIndexLogicalDelete } from 'schema-editor-core/utils/logical-delete'
+import { buildMysqlActiveExpression, mergeLogicalDelete, resolveIndexLogicalDelete, resolveLogicalDeletePredicate } from 'schema-editor-core/utils/logical-delete'
 import { resolveIndexWhere } from 'schema-editor-core/utils/index-where'
 import { isColumnDragging } from '@/utils/column-drag-flag'
 
@@ -81,6 +81,13 @@ function indexKeyOf(index: Index, iIdx: number): string {
 /** Project-level logical delete field (used as a placeholder hint for index-level overrides) */
 const projectDeleteField = computed(() => store.getLogicalDelete().field ?? '')
 
+/** Effective project-level "not deleted" predicate (placeholder hint for the index-level predicate override) */
+const projectPredicateHint = computed(() => {
+  const cfg = store.getLogicalDelete()
+  const field = (cfg.field ?? '').trim()
+  return field ? resolveLogicalDeletePredicate(field, cfg) : ''
+})
+
 function updateIndex(index: Index, patch: Partial<Index>, key?: string) {
   if (store.currentTable) store.updateIndex(store.currentTable, index, patch, key)
 }
@@ -100,11 +107,11 @@ function isUniqueIndex(index: Index): boolean {
 }
 
 /** Index-level override value (an empty string means inheriting the project-level value) */
-function ldOverrideValue(index: Index, key: 'field' | 'predicate' | 'mysql_strategy'): string {
+function ldOverrideValue(index: Index, key: 'field' | 'predicate' | 'mysql_strategy' | 'mode'): string {
   return (index.logical_delete?.[key] as string) ?? ''
 }
 
-function setLdOverride(index: Index, key: 'field' | 'predicate' | 'mysql_strategy', val: string) {
+function setLdOverride(index: Index, key: 'field' | 'predicate' | 'mysql_strategy' | 'mode', val: string) {
   const trimmed = val.trim()
   const next = { ...index.logical_delete }
   if (trimmed) (next as Record<string, unknown>)[key] = trimmed
@@ -498,6 +505,23 @@ const overrideTypeOptions = computed(() => [
                         :placeholder="$t('indexTable.overrideField') + (projectDeleteField ? `：${projectDeleteField}` : '')"
                         :value="ldOverrideValue(index, 'field')"
                         @input="setLdOverride(index, 'field', ($event.target as HTMLInputElement).value)"
+                      >
+                      <AppSelect
+                        :model-value="ldOverrideValue(index, 'mode')"
+                        :title="$t('logicalDelete.modeTip')"
+                        :options="[
+                          { value: '', label: $t('indexTable.overrideMode') + $t('indexTable.inherit') },
+                          { value: 'timestamp', label: $t('logicalDelete.modeTimestamp') },
+                          { value: 'flag', label: $t('logicalDelete.modeFlag') },
+                          { value: 'custom', label: $t('logicalDelete.modeCustom') },
+                        ]"
+                        @update:model-value="setLdOverride(index, 'mode', $event)"
+                      />
+                      <input
+                        class="form-input"
+                        :placeholder="$t('indexTable.overridePredicate') + (projectPredicateHint ? `：${projectPredicateHint}` : '')"
+                        :value="ldOverrideValue(index, 'predicate')"
+                        @input="setLdOverride(index, 'predicate', ($event.target as HTMLInputElement).value)"
                       >
                       <AppSelect
                         :model-value="ldOverrideValue(index, 'mysql_strategy')"
@@ -977,20 +1001,21 @@ const overrideTypeOptions = computed(() => [
 
 .ld-override-grid {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   margin: 6px 0 8px;
 }
 
 .ld-override-grid .form-input {
-  flex: 1 1 auto;
+  flex: 1 1 150px;
   min-width: 120px;
   height: 28px;
   font-size: 12px;
 }
 
 .ld-override-grid :deep(.se-select-trigger) {
-  flex: 0 1 240px;
+  flex: 1 1 220px;
   height: 28px;
 }
 

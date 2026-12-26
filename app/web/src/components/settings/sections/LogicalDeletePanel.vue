@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useEditorStore } from '@/stores/editor'
-import type { LogicalDeleteMysqlStrategy } from 'schema-editor-core/types/schema'
-import { deriveDeletePredicate } from 'schema-editor-core/utils/logical-delete'
+import type { LogicalDeleteMode, LogicalDeleteMysqlStrategy } from 'schema-editor-core/types/schema'
+import { resolveLogicalDeletePredicate } from 'schema-editor-core/utils/logical-delete'
+import AppSelect from '@/components/ui/AppSelect.vue'
 
 const store = useEditorStore()
 
@@ -10,8 +11,26 @@ const cfg = computed(() => store.getLogicalDelete())
 
 const enabled = computed(() => cfg.value.enabled === true)
 
-/** Not-deleted predicate: when empty, show the derived result as the placeholder hint */
-const derivedPredicate = computed(() => deriveDeletePredicate(cfg.value.field ?? ''))
+const mode = computed(() => cfg.value.mode ?? '')
+
+/** timestamp / flag modes compute the predicate from the field; the predicate input is read-only in those modes */
+const modeComputesPredicate = computed(() => mode.value === 'timestamp' || mode.value === 'flag')
+
+const resolvedField = computed(() => (cfg.value.field ?? '').trim())
+
+/** Effective not-deleted predicate with the current mode */
+const resolvedPredicate = computed(() => (
+  resolvedField.value ? resolveLogicalDeletePredicate(resolvedField.value, cfg.value) : ''
+))
+
+/** Legacy name-based inference shown as the placeholder when no predicate is written */
+const derivedPredicate = computed(() => (
+  resolvedField.value ? resolveLogicalDeletePredicate(resolvedField.value, { ...cfg.value, mode: undefined, predicate: '' }) : ''
+))
+
+function setMode(value: string) {
+  store.setLogicalDelete({ mode: (value || undefined) as LogicalDeleteMode | undefined })
+}
 </script>
 
 <template>
@@ -44,13 +63,33 @@ const derivedPredicate = computed(() => deriveDeletePredicate(cfg.value.field ??
           >
         </div>
         <div class="form-group medium">
+          <label class="form-label">{{ $t('logicalDelete.mode') }}</label>
+          <AppSelect
+            :model-value="mode"
+            :title="$t('logicalDelete.modeTip')"
+            :options="[
+              { value: '', label: $t('logicalDelete.modeAuto') },
+              { value: 'timestamp', label: $t('logicalDelete.modeTimestamp') },
+              { value: 'flag', label: $t('logicalDelete.modeFlag') },
+              { value: 'custom', label: $t('logicalDelete.modeCustom') },
+            ]"
+            @update:model-value="setMode"
+          />
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
           <label class="form-label">{{ $t('logicalDelete.predicate') }}</label>
           <input
             class="form-input"
-            :value="cfg.predicate ?? ''"
+            :value="modeComputesPredicate ? resolvedPredicate : (cfg.predicate ?? '')"
+            :disabled="modeComputesPredicate"
+            :title="modeComputesPredicate ? $t('logicalDelete.modeComputesTip') : ''"
             :placeholder="derivedPredicate || $t('logicalDelete.predicatePlaceholder')"
             @input="store.setLogicalDelete({ predicate: ($event.target as HTMLInputElement).value })"
           >
+          <div v-if="resolvedPredicate" class="ld-resolved">{{ $t('logicalDelete.resolvedPredicate', { predicate: resolvedPredicate }) }}</div>
         </div>
       </div>
 
@@ -128,6 +167,14 @@ const derivedPredicate = computed(() => deriveDeletePredicate(cfg.value.field ??
   font-size: 11px;
   line-height: 1.6;
   color: var(--accent);
+}
+
+.ld-resolved {
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--fg-subtle);
+  font-family: 'Consolas', 'Monaco', monospace;
+  word-break: break-all;
 }
 
 .ld-tip {

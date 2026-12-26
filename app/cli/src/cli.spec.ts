@@ -65,6 +65,23 @@ describe('schema-editor validate', () => {
     expect(c.stderr()).toBe('')
   })
 
+  it('accepts projects whose common.json relies on the built-in default unified types', async () => {
+    await createProject()
+    const common = createDefaultCommonConfig()
+    delete common.unified_types
+    await writeJson('common.json', common)
+    const table = usersTable()
+    table.fields = [
+      { field_name: 'id', unified_type: 'BigInt' },
+      { field_name: 'email', unified_type: 'String' },
+    ]
+    await writeJson('current/schemas/app/users/table.json', table)
+    const c = capture()
+    expect(await runCli(['validate'], c.io)).toBe(0)
+    expect(c.stdout()).toBe('No issues found.')
+    expect(c.stderr()).toBe('')
+  })
+
   it('reports structural and semantic issues with file + JSON Pointer locations', async () => {
     await createProject()
     const table = { ...usersTable(), unexpected_key: true, indexes: [{ type: 'index', columns: [{ name: 'nope' }] }] }

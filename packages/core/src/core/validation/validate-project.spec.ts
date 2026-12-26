@@ -79,6 +79,24 @@ describe('validateProject — valid projects', () => {
     expect(codes(issues)).toContain('error:missing-document')
     expect(find(issues, 'missing-document')[0]!.file).toBe('common.json')
   })
+
+  it('resolves types against built-in default unified types when common.json omits or empties unified_types', () => {
+    for (const override of [undefined, []] as const) {
+      const project = fixture()
+      if (override === undefined) delete project.common!.unified_types
+      else project.common!.unified_types = []
+      project.common!.common_used_fields = {}
+      project.schemas[0]!.tables[0]!.fields = [
+        { field_name: 'id', unified_type: 'BigInt' },
+        { field_name: 'email', unified_type: 'String' },
+      ]
+      project.schemas[0]!.tables[0]!.indexes = []
+      project.initialData.clear()
+      expect(validateProject(project)).toEqual([])
+      // Validation must not mutate the caller's project state
+      expect(project.common!.unified_types).toEqual(override)
+    }
+  })
 })
 
 describe('validateProject — structural validation', () => {

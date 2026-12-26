@@ -10,6 +10,7 @@ import {
   validName,
 } from '../workspace/layout'
 import { ALL_SQL_DIALECTS, resolveField, resolveFieldTypeForDialect, type SqlDialect } from '../../utils/sql-generator/shared'
+import { DEFAULT_UNIFIED_TYPES } from '../../utils/unified-types'
 import { validateJsonSchema, type JsonSchema, type SchemaKeyword } from './json-schema'
 import commonSchemaJson from '../../../schema/common.schema.json'
 import databaseSchemaJson from '../../../schema/database.schema.json'
@@ -72,6 +73,17 @@ function validateDocument(schema: JsonSchema, file: string, value: unknown, issu
       message: violation.message,
     })
   }
+}
+
+/**
+ * Common config as the editor and SQL generators actually see it.
+ * Loading a project auto-populates DEFAULT_UNIFIED_TYPES when common.json has no unified_types;
+ * older projects (and generated examples) rely on that, so validation must resolve types the same way
+ * instead of reporting every unified_type field as unknown / untyped.
+ */
+function effectiveCommon(common: CommonConfig | null): CommonConfig | null {
+  if (!isRecord(common) || common.unified_types?.length) return common
+  return { ...common, unified_types: DEFAULT_UNIFIED_TYPES }
 }
 
 /** SQL dialects enabled at project level (same rule as SQL output: unset or empty means all dialects) */
@@ -339,6 +351,7 @@ export function validateProject(project: ProjectDocuments): ValidationIssue[] {
   validateDocument(databaseSchema, databasePath, { schema_order: schemas.map(schema => (isRecord(schema) ? schema.schema : undefined)) }, issues)
 
   const dialects = enabledDialects(common)
+  const semanticCommon = effectiveCommon(common)
   const usedSchemaNames = new Map<string, string>()
 
   schemas.forEach(schema => {
@@ -357,7 +370,7 @@ export function validateProject(project: ProjectDocuments): ValidationIssue[] {
       const tableFile = `${tableDir}/${TABLE_FILE}`
       validateDocument(tableSchema, tableFile, table, issues)
       const initialKey = `${schemaName}/${tableName}`
-      validateTable(table, tableFile, tableDir, common, dialects, usedTableNames, project.initialData.get(initialKey), issues)
+      validateTable(table, tableFile, tableDir, semanticCommon, dialects, usedTableNames, project.initialData.get(initialKey), issues)
     }
   })
 

@@ -48,6 +48,11 @@ export const instrumentTheme: ThemeManifest = {
     codeBg2: '#0d1016',
     codeFg: '#d5deea',
     codeThumb: '#26303f',
+    codeKeyword: '#6ea8ff',
+    codeType: '#3ddc97',
+    codeString: '#f0b45a',
+    codeNumber: '#f472b6',
+    codeComment: '#5b6577',
 
     radiusSm: '4px',
     radius: '4px',

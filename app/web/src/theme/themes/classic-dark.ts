@@ -52,6 +52,11 @@ export const classicDarkTheme: ThemeManifest = {
     codeBg2: '#161b22',
     codeFg: '#c9d1d9',
     codeThumb: '#30363d',
+    codeKeyword: '#ff7b72',
+    codeType: '#ffa657',
+    codeString: '#a5d6ff',
+    codeNumber: '#79c0ff',
+    codeComment: '#8b949e',
 
     radiusSm: '6px',
     radius: '8px',

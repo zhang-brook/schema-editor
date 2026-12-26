@@ -48,6 +48,11 @@ export const paperTheme: ThemeManifest = {
     codeBg2: '#26231f',
     codeFg: '#ede9df',
     codeThumb: '#45403a',
+    codeKeyword: '#e07a5f',
+    codeType: '#7fb7be',
+    codeString: '#9dbb7c',
+    codeNumber: '#e6b566',
+    codeComment: '#8c8273',
 
     radiusSm: '6px',
     radius: '8px',

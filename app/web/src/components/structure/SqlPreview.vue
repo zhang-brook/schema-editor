@@ -8,6 +8,7 @@ import CopyIcon from '@/components/icon/CopyIcon.vue'
 import { generateTableMySQL } from 'schema-editor-core/utils/sql-generator/mysql'
 import { generateTablePostgreSQL } from 'schema-editor-core/utils/sql-generator/postgresql'
 import { generateTableSQLite } from 'schema-editor-core/utils/sql-generator/sqlite'
+import { tokenizeSql } from '@/utils/sql-highlight'
 
 const props = defineProps<{
   /** When true the dock folds into a narrow rail on the right edge */
@@ -39,6 +40,8 @@ const previewSql = computed(() => {
   }
   return ''
 })
+
+const tokens = computed(() => tokenizeSql(previewSql.value))
 
 function copyToClipboard() {
   navigator.clipboard.writeText(previewSql.value).then(() => {
@@ -96,7 +99,7 @@ function copyToClipboard() {
         </div>
       </header>
       <div class="dock-body">
-        <pre class="sql-code"><code>{{ previewSql }}</code></pre>
+        <pre class="sql-code"><code><span v-for="(tok, i) in tokens" :key="i" :class="tok.kind === 'plain' ? undefined : `sql-${tok.kind}`">{{ tok.text }}</span></code></pre>
       </div>
     </template>
   </aside>
@@ -200,4 +203,11 @@ function copyToClipboard() {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+/* Syntax colours come from the active theme's code tokens */
+.sql-keyword { color: var(--code-keyword); }
+.sql-type { color: var(--code-type); }
+.sql-string { color: var(--code-string); }
+.sql-number { color: var(--code-number); }
+.sql-comment { color: var(--code-comment); font-style: italic; }
 </style>

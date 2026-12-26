@@ -48,6 +48,11 @@ export const blueprintTheme: ThemeManifest = {
     codeBg2: '#13203a',
     codeFg: '#d7e1f0',
     codeThumb: '#2a3b57',
+    codeKeyword: '#8ab4ff',
+    codeType: '#5ee0d0',
+    codeString: '#9fdf8f',
+    codeNumber: '#f6b26b',
+    codeComment: '#6b7f9e',
 
     radiusSm: '6px',
     radius: '8px',

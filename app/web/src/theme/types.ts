@@ -59,6 +59,12 @@ export interface ThemeTokens {
   codeBg2: string
   codeFg: string
   codeThumb: string
+  // SQL syntax highlighting inside code blocks
+  codeKeyword: string
+  codeType: string
+  codeString: string
+  codeNumber: string
+  codeComment: string
 
   // Shape
   radiusSm: string
@@ -132,6 +138,11 @@ export const TOKEN_KEYS: readonly (keyof ThemeTokens)[] = [
   'codeBg2',
   'codeFg',
   'codeThumb',
+  'codeKeyword',
+  'codeType',
+  'codeString',
+  'codeNumber',
+  'codeComment',
   'radiusSm',
   'radius',
   'radiusLg',

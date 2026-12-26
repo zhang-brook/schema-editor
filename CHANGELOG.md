@@ -1,5 +1,46 @@
 # Changelog
 
+## v0.10.0
+
+[compare changes](https://github.com/zhang-brook/schema-editor/compare/v0.9.1...v0.10.0)
+
+### 🚀 Features
+
+- Generate JSON Schema for project documents from core types ([c195ac2](https://github.com/zhang-brook/schema-editor/commit/c195ac2))
+- **core:** Add project validation against generated JSON Schemas ([6c9ed7a](https://github.com/zhang-brook/schema-editor/commit/6c9ed7a))
+- **cli:** Add npm CLI for validation, SQL generation and schema output ([136a1c3](https://github.com/zhang-brook/schema-editor/commit/136a1c3))
+
+### 🩹 Bug Fixes
+
+- **validation:** Fall back to default unified types when common.json omits them ([c700cb8](https://github.com/zhang-brook/schema-editor/commit/c700cb8))
+
+### ♻️ Refactoring
+
+- Remove AI JSON structure guide generation ([1399816](https://github.com/zhang-brook/schema-editor/commit/1399816))
+- **cli:** Move CLI from packages/cli to app/cli ([e75247e](https://github.com/zhang-brook/schema-editor/commit/e75247e))
+- **core:** Centralize project normalization defaults in workspace module ([0056dc8](https://github.com/zhang-brook/schema-editor/commit/0056dc8))
+- **core:** Unify project loading for editor and tolerant validation ([948146a](https://github.com/zhang-brook/schema-editor/commit/948146a))
+- **core:** Move SQL import conversion and naming rules into core ([be35547](https://github.com/zhang-brook/schema-editor/commit/be35547))
+- **core:** Move version document store out of the web editor ([81b5416](https://github.com/zhang-brook/schema-editor/commit/81b5416))
+
+### 📖 Documentation
+
+- **cli:** Add Chinese guide for publishing CLI package to npm ([354184c](https://github.com/zhang-brook/schema-editor/commit/354184c))
+- **cli:** Clarify npm 2FA publish and unpublish steps in Chinese guide ([0a8deca](https://github.com/zhang-brook/schema-editor/commit/0a8deca))
+- **cli:** Add npm dist-tag listing step to Chinese npm guide ([8e79b67](https://github.com/zhang-brook/schema-editor/commit/8e79b67))
+
+### 📦 Build
+
+- Split CI checks from the tag release ([ca628c5](https://github.com/zhang-brook/schema-editor/commit/ca628c5))
+
+### 🏡 Chores
+
+- **cli:** Bump schema-editor-cli to 0.1.0-alpha.0 ([07c306c](https://github.com/zhang-brook/schema-editor/commit/07c306c))
+
+### 🤖 CI
+
+- **cli:** Publish schema-editor-cli to npm on cli-v tags ([be892d1](https://github.com/zhang-brook/schema-editor/commit/be892d1))
+
 ## v0.9.1
 
 [compare changes](https://github.com/zhang-brook/schema-editor/compare/v0.9.0...v0.9.1)

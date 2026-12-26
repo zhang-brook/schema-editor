@@ -59,7 +59,14 @@ describe('SQL import helpers', () => {
     })
 
     const commonConfig: CommonConfig = {
-      default_config: { table_ddl_mode: 'create', mysql: { database: {}, table: {} }, postgresql: { quote_identifiers: true } },
+      default_config: {
+      table_ddl_mode: 'create',
+      mysql: {
+        database: {},
+        table: { mysql_engine: 'InnoDB', mysql_charset: 'utf8mb4', mysql_collation: 'utf8mb4_general_ci' },
+      },
+      postgresql: { quote_identifiers: true },
+    },
       common_used_fields: {},
       unified_types: DEFAULT_UNIFIED_TYPES,
     }

@@ -2,6 +2,7 @@ import type { CommentOption, Field, Index, Schema, Table } from 'schema-editor-c
 import type { SqlDialect } from 'schema-editor-core/utils/sql-generator/shared'
 import { resolveFieldTypeForDialect } from 'schema-editor-core/utils/sql-generator/shared'
 import { affectedInitialData } from 'schema-editor-core/core/history/command'
+import { removeFieldReferences, renameFieldReferences, renameIndexColumns } from 'schema-editor-core/core/operations/field-references'
 import { parseFieldLengthInput } from 'schema-editor-core/utils/file-helpers'
 import { confirmDialog } from '@/composables/useConfirm'
 import { captureProps, captureValue, cloneValue, moveItem, removeItem, type ActionContext } from './editor-action-utils'
@@ -53,19 +54,6 @@ export function createFieldActions(deps: CrudDeps, ctx: ActionContext) {
   }
 
   /** Field deletion deliberately preserves initial rows and partition expressions, as before. */
-  function removeFieldReferences(table: Table, names: string[]) {
-    const removedNames = new Set(names.filter(Boolean))
-    // Iterate over a snapshot: the loop removes indexes that become empty
-    for (const index of table.indexes.slice()) {
-      if (!index.columns.some(col => removedNames.has(col.name))) continue
-      index.columns = index.columns.filter(col => !removedNames.has(col.name))
-      if (!index.columns.length) removeItem(table.indexes, index)
-    }
-    if (table.comment_before_fields) {
-      for (const name of names) delete table.comment_before_fields[name]
-      if (!Object.keys(table.comment_before_fields).length) delete table.comment_before_fields
-    }
-  }
 
   function openAddFieldModal(schemaIdx: number, tableIdx: number, mode: 'normal' | 'common') {
     deps.addFieldSchemaIdx.value = schemaIdx
@@ -136,16 +124,6 @@ export function createFieldActions(deps: CrudDeps, ctx: ActionContext) {
     ctx.patch(field, changes, t('history.editField', { prop: Object.keys(changes).join(',') }), () => ctx.fieldFiles(field),
       `field:${ctx.objectKey(field)}:${key ?? 'props'}:${Object.keys(changes).sort().join(',')}`)
   }
-  function renameRecordKey(record: Record<string, unknown> | undefined, oldName: string, newName: string) {
-    if (!record || !Object.hasOwn(record, oldName)) return
-    const entries = Object.entries(record).filter(([key]) => key !== newName).map(([key, value]) => [key === oldName ? newName : key, value])
-    for (const key of Object.keys(record)) delete record[key]
-    Object.assign(record, Object.fromEntries(entries))
-  }
-  function renameIndexColumns(table: Table, oldName: string, newName: string) {
-    if (!oldName) return
-    for (const index of table.indexes) for (const col of index.columns) if (col.name === oldName) col.name = newName
-  }
   function renameField(table: Table, field: Field, name: string, changes: Partial<Field> = {}) {
     const newName = name.trim()
     const oldName = field.field_name
@@ -157,20 +135,7 @@ export function createFieldActions(deps: CrudDeps, ctx: ActionContext) {
     const next = cloneValue(changes)
     changeStructure(table, t('history.renameField', { name: newName }), () => {
       Object.assign(field, cloneValue(next), { field_name: newName })
-      renameIndexColumns(table, oldName, newName)
-      if (oldName) {
-        renameRecordKey(table.comment_before_fields, oldName, newName)
-        for (const db of ['mysql', 'postgresql', 'sqlite'] as const) {
-          const cfg = table.partition?.[db]
-          if (cfg?.columns) cfg.columns = cfg.columns.map(name => name === oldName ? newName : name)
-        }
-        const data = deps.initialDataMap.get(deps.initialDataKey(ctx.currentSchemaName(table), table.name))
-        for (const row of data?.rows ?? []) {
-          renameRecordKey(row.data, oldName, newName)
-          renameRecordKey(row.field_comments, oldName, newName)
-          renameRecordKey(row.expr_fields, oldName, newName)
-        }
-      }
+      renameFieldReferences(table, deps.initialDataMap.get(deps.initialDataKey(ctx.currentSchemaName(table), table.name)), oldName, newName)
     }, true)
   }
   function updateFieldName(table: Table, field: Field, newName: string) { renameField(table, field, newName) }

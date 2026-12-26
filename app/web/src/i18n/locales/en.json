@@ -477,7 +477,10 @@
     "postgresql": "PostgreSQL",
     "sqlite": "SQLite",
     "copy": "Copy",
-    "copyTitle": "Copy SQL"
+    "copyTitle": "Copy SQL",
+    "expand": "Show SQL preview",
+    "collapse": "Hide SQL preview",
+    "resizeHint": "Drag to resize"
   },
   "initialData": {
     "title": "Initial Data",

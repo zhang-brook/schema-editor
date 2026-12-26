@@ -477,7 +477,10 @@
     "postgresql": "PostgreSQL",
     "sqlite": "SQLite",
     "copy": "复制",
-    "copyTitle": "复制 SQL"
+    "copyTitle": "复制 SQL",
+    "expand": "展开 SQL 预览",
+    "collapse": "收起 SQL 预览",
+    "resizeHint": "拖动调整宽度"
   },
   "initialData": {
     "title": "初始数据",

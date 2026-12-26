@@ -4,9 +4,19 @@ import { useI18n } from 'vue-i18n'
 import { useEditorStore } from '@/stores/editor'
 import { useEnabledDialect } from '@/composables/useEnabledDialect'
 import SegmentedSwitch from '@/components/ui/SegmentedSwitch.vue'
+import CopyIcon from '@/components/icon/CopyIcon.vue'
 import { generateTableMySQL } from 'schema-editor-core/utils/sql-generator/mysql'
 import { generateTablePostgreSQL } from 'schema-editor-core/utils/sql-generator/postgresql'
 import { generateTableSQLite } from 'schema-editor-core/utils/sql-generator/sqlite'
+
+const props = defineProps<{
+  /** When true the dock folds into a narrow rail on the right edge */
+  collapsed: boolean
+}>()
+
+const emit = defineEmits<{
+  toggle: []
+}>()
 
 const store = useEditorStore()
 const { t } = useI18n()
@@ -38,66 +48,156 @@ function copyToClipboard() {
 </script>
 
 <template>
-  <div class="section-card" v-if="store.currentTable">
-    <div class="section-header">
-      <div class="header-tabs">
-        <div style="margin-right: 15px;">
-          <span>{{ $t('sqlPreview.title') }}</span>
+  <!-- SQL preview dock: docked to the right of the structure workspace, collapsible into a rail -->
+  <aside class="sql-dock" :class="{ 'is-collapsed': props.collapsed }" v-if="store.currentTable">
+    <!-- Collapsed rail -->
+    <button
+      v-if="props.collapsed"
+      type="button"
+      class="dock-rail"
+      :title="t('sqlPreview.expand')"
+      :aria-label="t('sqlPreview.expand')"
+      :aria-expanded="false"
+      @click="emit('toggle')"
+    >
+      <svg class="dock-rail-chevron" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+        <path d="M7.5 2.5 4 6l3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+      </svg>
+      <span class="dock-rail-label">SQL</span>
+    </button>
+
+    <!-- Expanded panel -->
+    <template v-else>
+      <header class="dock-head">
+        <span class="dock-title">{{ $t('sqlPreview.title') }}</span>
+        <div class="dock-tools">
+          <SegmentedSwitch v-model="activeDialect" :options="dialectOptions" />
+          <button
+            type="button"
+            class="btn-icon"
+            :title="$t('sqlPreview.copyTitle')"
+            :aria-label="$t('sqlPreview.copy')"
+            @click="copyToClipboard"
+          >
+            <CopyIcon />
+          </button>
+          <button
+            type="button"
+            class="btn-icon"
+            :title="$t('sqlPreview.collapse')"
+            :aria-label="$t('sqlPreview.collapse')"
+            :aria-expanded="true"
+            @click="emit('toggle')"
+          >
+            <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+              <path d="M4.5 2.5 8 6l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </button>
         </div>
-        <SegmentedSwitch v-model="activeDialect" :options="dialectOptions" />
+      </header>
+      <div class="dock-body">
+        <pre class="sql-code"><code>{{ previewSql }}</code></pre>
       </div>
-      <div class="header-actions">
-        <button class="btn btn-sm" @click="copyToClipboard" :title="$t('sqlPreview.copyTitle')">{{ $t('sqlPreview.copy') }}</button>
-      </div>
-    </div>
-    <div class="section-body">
-      <pre class="sql-code"><code>{{ previewSql }}</code></pre>
-    </div>
-  </div>
+    </template>
+  </aside>
 </template>
 
 <style scoped>
-.header-tabs {
+.sql-dock {
   display: flex;
-  align-items: center;
-  gap: 0;
+  flex-direction: column;
+  flex: none;
+  width: var(--sql-dock-width, 420px);
+  min-width: 0;
+  min-height: 0;
+  background: var(--surface);
+  border-left: 1px solid var(--border);
 }
 
-.section-body {
-  padding: 0;
+.sql-dock.is-collapsed {
+  width: 34px;
+}
+
+/* Collapsed rail: vertical "SQL" label, click to reopen */
+.dock-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 100%;
+  padding: 12px 0;
+  border: none;
+  background: var(--surface-2);
+  color: var(--fg-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.dock-rail:hover {
+  background: var(--surface-3);
+  color: var(--fg);
+}
+
+.dock-rail:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.dock-rail-label {
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+}
+
+/* Header: title + dialect switch + actions */
+.dock-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  min-height: 44px;
+  padding: 7px 10px 7px 14px;
+  border-bottom: 1px solid var(--border-muted);
+  background: var(--surface);
+}
+
+.dock-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fg);
+  white-space: nowrap;
+}
+
+.dock-tools {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+}
+
+.dock-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background: var(--code-bg);
 }
 
 .sql-code {
   margin: 0;
   padding: 14px 16px;
+  min-height: 100%;
+  box-sizing: border-box;
   background: var(--code-bg);
   color: var(--code-fg);
   font-family: var(--font-mono);
-  font-size: 12.5px;
+  font-size: 12px;
   line-height: 1.65;
-  overflow-x: auto;
-  white-space: pre;
-  max-height: 500px;
-  overflow-y: auto;
-}
-
-.sql-code::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
-}
-
-.sql-code::-webkit-scrollbar-track {
-  background: var(--code-bg);
-}
-
-.sql-code::-webkit-scrollbar-thumb {
-  background: var(--code-thumb);
-  border-radius: var(--radius-pill);
-  border: 2px solid var(--code-bg);
-  background-clip: padding-box;
-}
-
-.sql-code::-webkit-scrollbar-thumb:hover {
-  background: var(--fg-subtle);
+  /* Long statements wrap inside the narrow dock instead of hiding behind horizontal scroll */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 </style>

@@ -7,7 +7,6 @@ import PageTabs from '@/components/ui/PageTabs.vue'
 import TableBasicInfo from './TableBasicInfo.vue'
 import FieldTable from './FieldTable.vue'
 import IndexTable from './IndexTable.vue'
-import SqlPreview from './SqlPreview.vue'
 import InitialDataEditor from './InitialDataEditor.vue'
 import PrePostSqlEditor from '@/components/common/PrePostSqlEditor.vue'
 
@@ -77,9 +76,6 @@ function setTablePostSql(dialect: SqlDialect, val: string) {
         @update:sqlite-pre="setTablePreSql('sqlite', $event)"
         @update:sqlite-post="setTablePostSql('sqlite', $event)"
       />
-
-      <!-- SQL Preview -->
-      <SqlPreview />
     </template>
 
     <!-- Tab: Initial Data -->

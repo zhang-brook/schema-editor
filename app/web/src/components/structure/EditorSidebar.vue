@@ -614,32 +614,54 @@ function cancelRenameSchema() {
   opacity: 0.4;
 }
 
-.sidebar-item.table-item.drag-over {
-  border-top: 2px solid var(--accent);
-  padding-top: 4px;
+/* Insertion indicator (drop between rows): drawn as an absolutely positioned line sitting on the seam.
+   The target row keeps its own box (no border / padding / height change), so nothing shifts while dragging
+   and the row's border-radius cannot bend the line into a curve. */
+.sidebar-item.table-item.drag-over::before,
+.sidebar-item.schema-item.drag-over-line::before,
+.drop-tail.drag-over::before,
+.schema-drag-tail.drag-over::before {
+  content: '';
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  top: -1px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+  pointer-events: none;
+  z-index: 2;
 }
 
+/* Small knob at the line's left end, so the insertion point reads as a marker rather than a stray border */
+.sidebar-item.table-item.drag-over::after,
+.sidebar-item.schema-item.drag-over-line::after {
+  content: '';
+  position: absolute;
+  left: 1px;
+  top: -3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* Drop into a schema while dragging a table: dashed outline drawn inside the box, no layout change */
 .sidebar-item.schema-item.drag-over {
-  border: 2px dashed var(--accent);
-  padding: 4px 10px;
-}
-
-.sidebar-item.schema-item.drag-over-line {
-  border-top: 2px solid var(--accent);
-  padding-top: 4px;
+  outline: 2px dashed var(--accent);
+  outline-offset: -2px;
 }
 
 .drop-tail {
+  position: relative;
   height: 8px;
   padding: 0 12px 0 24px;
 }
 
-.drop-tail.drag-over {
-  height: 10px;
-  border-top: 2px solid var(--accent);
-}
-
 .schema-drag-tail {
+  position: relative;
   height: 8px;
   padding: 0 12px;
   opacity: 0;
@@ -647,10 +669,5 @@ function cancelRenameSchema() {
 
 .schema-drag-tail.drag-active {
   opacity: 1;
-}
-
-.schema-drag-tail.drag-over {
-  height: 10px;
-  border-top: 2px solid var(--accent);
 }
 </style>

@@ -9,6 +9,22 @@
     "url": "https://github.com/zhang-brook/schema-editor",
     "directory": "app/cli"
   },
+  "homepage": "https://github.com/zhang-brook/schema-editor/tree/main/app/cli#readme",
+  "bugs": {
+    "url": "https://github.com/zhang-brook/schema-editor/issues"
+  },
+  "keywords": [
+    "schema-editor",
+    "json-schema",
+    "sql",
+    "mysql",
+    "postgresql",
+    "sqlite",
+    "cli"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
   "type": "module",
   "bin": {
     "schema-editor": "./dist/cli.mjs"
@@ -20,6 +36,7 @@
     "node": ">=22.18.0"
   },
   "scripts": {
-    "build": "node scripts/build.mjs"
+    "build": "node scripts/build.mjs",
+    "prepublishOnly": "node scripts/build.mjs"
   }
 }

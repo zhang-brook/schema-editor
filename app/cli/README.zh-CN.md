@@ -85,3 +85,19 @@ schema-editor schema table
 | `index-type-unknown` | warning | 索引 `type` 不是 `index` / `unique`，按普通索引生成 |
 | `active-only-not-unique` | warning | 非唯一索引上的 `active_only` 不生效 |
 | `initial-data-field-unknown` | warning | 初始数据列在表中不存在，生成 INSERT 时被忽略 |
+
+## 发版
+
+CLI 有独立的版本线（`app/cli/package.json`），推送 `cli-v*` tag 时由 [publish-cli.yml](../../.github/workflows/publish-cli.yml) 自动发布到 npm：
+
+```sh
+# 1. 修改 app/cli/package.json 的 version，提交并 push 到 GitHub
+# 2. 打 tag 并推送（触发发布工作流）
+git tag cli-v0.2.0
+git push github cli-v0.2.0
+```
+
+- tag 与 `app/cli/package.json` 版本不一致时工作流直接失败；通过后依次执行 `pnpm type-check`、`pnpm test:unit run`、`pnpm schema:check`、`pnpm cli:build`，再以 `--provenance --access public` 发布。
+- 版本号后带连字符的 tag（如 `cli-v0.2.0-beta.1`）发布到 `next` dist-tag，不会覆盖 `latest`。
+- 该版本已经发布过时自动跳过，不报错。
+- 鉴权：首次发布需要在仓库添加 `NPM_TOKEN` secret；包创建后在 npmjs.com 为该包配置 Trusted Publisher（指向本仓库与工作流文件），随后删除 secret，由 npm 通过 OIDC 完成认证。

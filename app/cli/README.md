@@ -85,3 +85,19 @@ schema-editor schema table
 | `index-type-unknown` | warning | Index `type` is neither `index` nor `unique`; generated as a normal index |
 | `active-only-not-unique` | warning | `active_only` has no effect on a non-unique index |
 | `initial-data-field-unknown` | warning | Initial data column does not match a field; ignored when generating INSERT |
+
+## Releasing
+
+The CLI has its own version line (`app/cli/package.json`) and is published by [publish-cli.yml](../../.github/workflows/publish-cli.yml) when a `cli-v*` tag is pushed:
+
+```sh
+# 1. bump "version" in app/cli/package.json, commit, and push to GitHub
+# 2. tag and push (triggers the publish workflow)
+git tag cli-v0.2.0
+git push github cli-v0.2.0
+```
+
+- The workflow fails when the tag does not match `app/cli/package.json`'s version, runs `pnpm type-check`, `pnpm test:unit run`, `pnpm schema:check` and `pnpm cli:build`, then publishes with `--provenance --access public`.
+- A tag with a hyphen after the version (`cli-v0.2.0-beta.1`) is published under the `next` dist-tag instead of `latest`.
+- An already published version is skipped instead of failing the run.
+- Authentication: add an `NPM_TOKEN` repository secret for the first publish; afterwards configure a Trusted Publisher for this repository and workflow file on npmjs.com and remove the secret so npm authenticates through OIDC.

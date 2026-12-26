@@ -246,6 +246,7 @@ pnpm desktop:dist         # 构建并打包当前平台的安装包（app/deskto
 ## 部署
 
 - 推送 `v*` tag 触发 [release.yml](./.github/workflows/release.yml)：`build` 构建前端并部署 GitHub Pages（产物 `app/web/dist`），`desktop` 在 Windows / macOS / Linux runner 上并行打包（macOS 打 universal），`publish` 把网页包与各平台安装包一起挂到同一 Release。推送到 `main` 与 Pull Request 由 [ci.yml](./.github/workflows/ci.yml) 做类型检查、单元测试与构建
+- 推送 `cli-v*` tag 触发 [publish-cli.yml](./.github/workflows/publish-cli.yml) 把 CLI 发布到 npm：先校验 tag 与 `app/cli/package.json` 版本一致，再跑类型检查 / 单元测试 / `schema:check`，打包 `dist/cli.mjs` 后以 `--provenance --access public` 发布（带连字符的 tag 进入 `next` dist-tag；版本已存在则跳过）。首次发布使用 `NPM_TOKEN` secret；包创建后在 npmjs.com 为该包配置指向本仓库与工作流文件的 Trusted Publisher，再删除 secret
 - `base` 固定为相对路径 `./`，产物可部署在任意子路径下，也可被桌面外壳以 `file://` 直接加载
 - 纯前端应用，无后端，构建产物为静态文件
 - 版本号只在仓库根 `package.json` 维护，网页版、桌面运行时与安装包元数据在构建期取用同一处

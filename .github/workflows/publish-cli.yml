@@ -1,0 +1,79 @@
+name: Publish CLI
+
+# Publishes app/cli (schema-editor-cli) to npm when a `cli-vX.Y.Z` tag is pushed.
+# App releases keep using `v*` tags and release.yml; the CLI has its own version line.
+# A tag with a hyphen after the version (cli-vX.Y.Z-beta.1) publishes under the
+# `next` dist-tag so it never replaces the stable `latest` install.
+on:
+  push:
+    tags: ['cli-v*']
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: publish-cli
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish schema-editor-cli
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - uses: pnpm/setup@v3
+        with:
+          runtime: node@24
+          cache: true
+          require-lockfile: true
+
+      # The published tarball carries the CLI package.json version; a tag that
+      # disagrees with it would publish a mislabeled package.
+      - name: Verify the tag against the CLI version
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          version=$(node -p "require('./app/cli/package.json').version")
+          if [ "${tag#cli-v}" != "$version" ]; then
+            echo "Tag ${tag} is not cli-v${version}; bump app/cli/package.json and re-tag." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          echo "Verified ${tag} against app/cli/package.json version ${version}."
+
+      - name: Run checks
+        run: |
+          pnpm type-check
+          pnpm test:unit run
+          pnpm schema:check
+
+      - name: Build bundle
+        run: pnpm cli:build
+
+      # Authentication: set an NPM_TOKEN repository secret for the first publish
+      # (or any publish before trusted publishing is configured). Once the package
+      # exists on npm, configure a Trusted Publisher for this repository and
+      # workflow file and delete the secret: npm then authenticates through the
+      # OIDC token requested by `id-token: write` above.
+      - name: Publish to npm
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          version=$(node -p "require('./app/cli/package.json').version")
+          if npm view "schema-editor-cli@${version}" version >/dev/null 2>&1; then
+            echo "schema-editor-cli@${version} is already published; nothing to do."
+            echo "### schema-editor-cli@${version} already published; skipped" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if [ -n "${NPM_TOKEN}" ]; then
+            # Token auth: npm expands NODE_AUTH_TOKEN from the environment through .npmrc
+            echo '//registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}' >> "${HOME}/.npmrc"
+            export NODE_AUTH_TOKEN="${NPM_TOKEN}"
+          fi
+          dist_tag=latest
+          case "${GITHUB_REF_NAME}" in
+            cli-v*-*) dist_tag=next ;;
+          esac
+          npm publish ./app/cli --provenance --access public --tag "${dist_tag}"

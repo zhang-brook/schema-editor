@@ -37,7 +37,8 @@
     "desktop:build:main": "pnpm -C app/desktop build:main",
     "desktop:dist": "run-s desktop:build desktop:pack",
     "desktop:pack": "pnpm -C app/desktop run pack",
-    "screenshot:readme": "node examples/readme-screenshot/capture.mjs"
+    "screenshot:readme": "node examples/readme-screenshot/capture.mjs",
+    "snapshot:ui": "node examples/ui-snapshots/capture.mjs"
   },
   "devDependencies": {
     "@tsconfig/node24": "^24.0.5",

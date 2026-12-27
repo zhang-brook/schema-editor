@@ -143,6 +143,43 @@ function normalizeSqliteType(rawType: string): { type: string; length?: number |
 
 // ===== Main mapping function =====
 
+function normalizeSqlType(rawType: string, dialect: SqlDialect): { type: string; length?: number | null; scale?: number | null } {
+  if (dialect === 'mysql') return normalizeMySqlType(rawType)
+  if (dialect === 'postgresql') return normalizePgSqlType(rawType)
+  if (dialect === 'sqlite') return normalizeSqliteType(rawType)
+  throw new Error(`Unsupported SQL dialect: ${dialect}`)
+}
+
+/**
+ * Returns the unified types whose dialect mapping is compatible with the column's SQL type.
+ * A definition that pins length and/or scale only matches a column with the same values.
+ * Closer matches (more pinned attributes) come first; ties keep the definition order.
+ */
+export function getUnifiedTypeCandidates(
+  column: ParsedColumn,
+  dialect: SqlDialect,
+  unifiedTypes: UnifiedTypeDefinition[],
+): UnifiedTypeDefinition[] {
+  const normalized = normalizeSqlType(column.rawType, dialect)
+  const normType = normalized.type.toUpperCase()
+  const sqlLength = normalized.length !== undefined ? normalized.length : column.length
+  const sqlScale = normalized.scale !== undefined ? normalized.scale : column.scale
+
+  const ranked: { ut: UnifiedTypeDefinition; specificity: number; index: number }[] = []
+  for (let index = 0; index < unifiedTypes.length; index++) {
+    const ut = unifiedTypes[index]!
+    const mapping = ut[dialect]
+    if (!mapping) continue
+    if (mapping.type.toUpperCase() !== normType) continue
+    if (mapping.length !== undefined && mapping.length !== null && sqlLength !== mapping.length) continue
+    if (mapping.scale !== undefined && mapping.scale !== null && sqlScale !== mapping.scale) continue
+    const specificity = (mapping.length != null ? 1 : 0) + (mapping.scale != null ? 1 : 0)
+    ranked.push({ ut, specificity, index })
+  }
+  ranked.sort((a, b) => b.specificity - a.specificity || a.index - b.index)
+  return ranked.map(item => item.ut)
+}
+
 /**
  * Maps a parsed SQL column type to the project's Field structure
  *
@@ -157,40 +194,16 @@ export function mapSqlTypeToField(
   unifiedTypes: UnifiedTypeDefinition[],
 ): TypeMappingResult {
   // Normalize the type name
-  let normalized: { type: string; length?: number | null; scale?: number | null }
-  if (dialect === 'mysql') {
-    normalized = normalizeMySqlType(column.rawType)
-  } else if (dialect === 'postgresql') {
-    normalized = normalizePgSqlType(column.rawType)
-  } else if (dialect === 'sqlite') {
-    normalized = normalizeSqliteType(column.rawType)
-  } else {
-    throw new Error(`Unsupported SQL dialect: ${dialect}`)
-  }
-
+  const normalized = normalizeSqlType(column.rawType, dialect)
   const normType = normalized.type
 
   // Use the length/scale from SQL unless the normalization step already specified them
   const sqlLength = normalized.length !== undefined ? normalized.length : column.length
   const sqlScale = normalized.scale !== undefined ? normalized.scale : column.scale
 
-  // ===== Level 1: exact match of a unified type =====
-  for (const ut of unifiedTypes) {
-    const mapping = ut[dialect]
-    if (!mapping) continue
-
-    // Type name comparison (case-insensitive)
-    if (mapping.type.toUpperCase() !== normType.toUpperCase()) continue
-
-    // Length comparison: undefined means unrestricted (any length matches)
-    if (mapping.length !== undefined && mapping.length !== null) {
-      if (sqlLength !== mapping.length) continue
-    }
-
-    // Scale comparison: undefined means unrestricted
-    if (mapping.scale !== undefined && mapping.scale !== null) {
-      if (sqlScale !== mapping.scale) continue
-    }
+  // ===== Level 1: exact match of a unified type (closest/most specific candidates first) =====
+  for (const ut of getUnifiedTypeCandidates(column, dialect, unifiedTypes)) {
+    const mapping = ut[dialect]!
 
     // Level 1 exact match!
     const result: TypeMappingResult = {

@@ -55,7 +55,7 @@ describe('SQL import helpers', () => {
       unified_type: 'JSON', not_null: true, default: '[]', quote_default: true,
     })
     expect(table.fields.find(f => f.field_name === 'create_at')).toMatchObject({
-      unified_type: 'Timestamp', field_length: 3, default: 'CURRENT_TIMESTAMP',
+      unified_type: 'RecommendDateTime', default: 'CURRENT_TIMESTAMP',
     })
 
     const commonConfig: CommonConfig = {
@@ -77,5 +77,20 @@ describe('SQL import helpers', () => {
     expect(ddl).toContain(`"require_pkce" BOOLEAN NOT NULL DEFAULT TRUE`)
     expect(ddl).toContain(`"create_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP`)
     expect(parseCreateTableStatements(ddl).messages).toEqual([])
+  })
+
+  it('applies per-column unified type overrides, including opting out to keep the raw SQL type', () => {
+    const parsed = parseCreateTableStatements('CREATE TABLE t (a timestamp(3) with time zone, b timestamp(3) with time zone, c timestamp(3) with time zone);').tables[0]!
+    const table = parsedTableToTable(parsed, 'postgresql', DEFAULT_UNIFIED_TYPES, ['Timestamp', null, undefined])
+    expect(table.fields[0]).toMatchObject({ unified_type: 'Timestamp', field_length: 3 })
+    expect(table.fields[1]).toMatchObject({ field_type: 'TIMESTAMP WITH TIME ZONE', field_length: 3 })
+    expect(table.fields[1]!.unified_type).toBeUndefined()
+    expect(table.fields[2]).toMatchObject({ unified_type: 'RecommendDateTime' })
+
+    const empty: ParsedTable = { name: 'empty', ifNotExists: false, temporary: false, columns: [], constraints: [], options: {} }
+    const imported = buildImportedTables([empty, parsed], {}, 'postgresql', DEFAULT_UNIFIED_TYPES, { '1:0': null })
+    expect(imported[0]!.fields[0]!.unified_type).toBeUndefined()
+    expect(imported[0]!.fields[0]!.field_type).toBe('TIMESTAMP WITH TIME ZONE')
+    expect(imported[0]!.fields[1]!.unified_type).toBe('RecommendDateTime')
   })
 })

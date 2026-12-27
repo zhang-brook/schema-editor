@@ -3,7 +3,7 @@ import type { Table, CommonConfig, UnifiedTypeDefinition } from '../../types/sch
 import { parseCreateTableStatements } from './create-table-parser'
 import type { ParsedColumn } from './create-table-parser'
 import { detectDialect } from './dialect-detector'
-import { mapSqlTypeToField, convertColumnToField } from './type-mapper'
+import { mapSqlTypeToField, convertColumnToField, getUnifiedTypeCandidates } from './type-mapper'
 import { DEFAULT_UNIFIED_TYPES } from '../unified-types'
 import { generateTableMySQL } from '../sql-generator/mysql'
 import { generateTablePostgreSQL } from '../sql-generator/postgresql'
@@ -158,10 +158,21 @@ describe('parseCreateTableStatements — PostgreSQL timestamp/time with time zon
     expect(table.columns.find(c => c.name === 'local_at')).toMatchObject({ rawType: 'TIME WITH TIME ZONE', length: 3 })
   })
 
-  it('maps timestamp with time zone to the TIMESTAMPTZ unified type', () => {
+  it('maps timestamp with time zone to the TIMESTAMPTZ unified type and prefers the closest candidate', () => {
     const field = convertColumnToField(table.columns[0]!, 'postgresql', DEFAULT_UNIFIED_TYPES)
-    expect(field.unified_type).toBe('Timestamp')
-    expect(field.field_length).toBe(3)
+    expect(field.unified_type).toBe('RecommendDateTime')
+    expect(field.field_type).toBeUndefined()
+  })
+
+  it('lists every compatible unified type with the closest match first', () => {
+    const candidates = getUnifiedTypeCandidates(table.columns[0]!, 'postgresql', DEFAULT_UNIFIED_TYPES)
+    expect(candidates.map(candidate => candidate.name)).toEqual(['RecommendDateTime', 'Timestamp'])
+  })
+
+  it('excludes definitions whose pinned precision does not match the column', () => {
+    const parsed = parseCreateTableStatements('CREATE TABLE t ("a" timestamp(6) with time zone);')
+    const candidates = getUnifiedTypeCandidates(parsed.tables[0]!.columns[0]!, 'postgresql', DEFAULT_UNIFIED_TYPES)
+    expect(candidates.map(candidate => candidate.name)).toEqual(['Timestamp'])
   })
 })
 

@@ -1,19 +1,37 @@
 import type { Field, Index, Table, UnifiedTypeDefinition } from '../../types/schema'
 import type { SqlDialect } from '../../utils/sql-generator/shared'
-import { convertColumnToField, type ParsedTable } from '../../utils/sql-parser'
+import { convertColumnToField, getUnifiedTypeCandidates, type ParsedTable } from '../../utils/sql-parser'
 import { diskName, sanitizeName } from '../workspace/layout'
+
+/** Unified-type choice for one column: a unified type name, or null to keep the raw SQL type */
+export type ImportUnifiedTypeChoice = string | null
+
+/** Per-column unified-type choices keyed by `${parsedTableIndex}:${columnIndex}`; missing entries use the closest automatic match */
+export type ImportUnifiedTypeChoices = Readonly<Record<string, ImportUnifiedTypeChoice>>
 
 /**
  * Convert a parsed CREATE TABLE definition into the project's Table structure:
  * fields come from columns, column-level UNIQUE and table-level constraints become indexes,
  * and primary keys are carried by field flags (the SQL generators always emit PRIMARY KEY from them).
+ * Pass an empty unifiedTypes list to keep the raw SQL types; per-column choices override the automatic match.
  */
 export function parsedTableToTable(
   parsed: ParsedTable,
   dialect: SqlDialect,
   unifiedTypes: UnifiedTypeDefinition[],
+  unifiedTypeChoices?: readonly (ImportUnifiedTypeChoice | undefined)[],
 ): Table {
-  const fields: Field[] = parsed.columns.map(col => convertColumnToField(col, dialect, unifiedTypes))
+  const fields: Field[] = parsed.columns.map((col, columnIndex) => {
+    const choice = unifiedTypeChoices?.[columnIndex]
+    if (choice === null || unifiedTypes.length === 0) {
+      return convertColumnToField(col, dialect, [])
+    }
+    const candidates = getUnifiedTypeCandidates(col, dialect, unifiedTypes)
+    const selected = choice === undefined
+      ? candidates[0]
+      : (candidates.find(candidate => candidate.name === choice) ?? candidates[0])
+    return convertColumnToField(col, dialect, selected ? [selected] : [])
+  })
 
   const indexes: Index[] = []
 
@@ -110,12 +128,15 @@ export function buildImportedTables(
   tableNameEdits: Readonly<Record<number, string>>,
   dialect: SqlDialect,
   unifiedTypes: UnifiedTypeDefinition[],
+  unifiedTypeChoices: ImportUnifiedTypeChoices = {},
 ): Table[] {
   return parsedTables
-    .map((parsed, index) => ({ parsed, editedName: tableNameEdits[index]?.trim() }))
+    .map((parsed, index) => ({ parsed, index, editedName: tableNameEdits[index]?.trim() }))
     .filter(({ parsed }) => parsed.columns.length > 0 || parsed.constraints.length > 0)
-    .map(({ parsed, editedName }) => {
-      const table = parsedTableToTable(parsed, dialect, unifiedTypes)
+    .map(({ parsed, index, editedName }) => {
+      // Read choices by the original parser index, matching how table name edits are keyed.
+      const columnChoices = parsed.columns.map((_, columnIndex) => unifiedTypeChoices[`${index}:${columnIndex}`])
+      const table = parsedTableToTable(parsed, dialect, unifiedTypes, columnChoices)
       if (editedName) table.name = editedName
       return table
     })

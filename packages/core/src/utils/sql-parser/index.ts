@@ -21,7 +21,7 @@ export type {
   ParseResult,
 } from './create-table-parser'
 
-export { mapSqlTypeToField, convertColumnToField } from './type-mapper'
+export { mapSqlTypeToField, convertColumnToField, getUnifiedTypeCandidates } from './type-mapper'
 export type { TypeMappingResult } from './type-mapper'
 
 export { detectDialect, detectDialectFromTokens } from './dialect-detector'

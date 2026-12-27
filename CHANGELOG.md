@@ -1,5 +1,55 @@
 # Changelog
 
+## v0.11.0
+
+[compare changes](https://github.com/zhang-brook/schema-editor/compare/v0.10.0...v0.11.0)
+
+### 🚀 Features
+
+- **web:** Rewrite field table interactions and default to blueprint theme ([f72d5ae](https://github.com/zhang-brook/schema-editor/commit/f72d5ae))
+- **web:** Dock sql preview on the right with collapse, resize and remembered state ([c141b0b](https://github.com/zhang-brook/schema-editor/commit/c141b0b))
+- **web:** Syntax-highlight sql preview through theme code tokens ([0edb914](https://github.com/zhang-brook/schema-editor/commit/0edb914))
+- **web:** Make sql preview word wrap opt-in with persisted toggle ([8fede50](https://github.com/zhang-brook/schema-editor/commit/8fede50))
+- **web:** Let sql dock widen further and make its text selectable ([621045f](https://github.com/zhang-brook/schema-editor/commit/621045f))
+- **core:** Support partial index where predicates for PostgreSQL and SQLite ([3ef4d88](https://github.com/zhang-brook/schema-editor/commit/3ef4d88))
+- **web:** Edit postgresql/sqlite partial index predicate on the index table ([3705b01](https://github.com/zhang-brook/schema-editor/commit/3705b01))
+- **core:** Add logical delete predicate mode and missing active_only warning ([6b8500c](https://github.com/zhang-brook/schema-editor/commit/6b8500c))
+- **web:** Choose logical delete predicate mode in settings and index overrides ([7be953b](https://github.com/zhang-brook/schema-editor/commit/7be953b))
+- **web:** Rename top-bar save button to Save all ([f09abdd](https://github.com/zhang-brook/schema-editor/commit/f09abdd))
+- **web:** Support configuring default SQL dialect preference ([77ce707](https://github.com/zhang-brook/schema-editor/commit/77ce707))
+- **web:** Allow selecting validation issue text in project info ([9c97765](https://github.com/zhang-brook/schema-editor/commit/9c97765))
+
+### 🩹 Bug Fixes
+
+- **web:** Align settings page tabs with version page and keep not-set checkbox column straight ([b411989](https://github.com/zhang-brook/schema-editor/commit/b411989))
+- **web:** Draw sidebar drop indicator as a layout-neutral seam line ([2b42d45](https://github.com/zhang-brook/schema-editor/commit/2b42d45))
+- **web:** Keep code selection readable on dark code bg and thicken global scrollbars ([fc6363a](https://github.com/zhang-brook/schema-editor/commit/fc6363a))
+- **web:** Update save settings hint to Save all ([2f11718](https://github.com/zhang-brook/schema-editor/commit/2f11718))
+- **web:** Narrow the save settings popover ([f4b4246](https://github.com/zhang-brook/schema-editor/commit/f4b4246))
+- **core:** Parse PostgreSQL time zone modifiers after timestamp precision in SQL import ([f47bb67](https://github.com/zhang-brook/schema-editor/commit/f47bb67))
+- **core:** Skip PostgreSQL DEFAULT type cast suffix when importing SQL ([4a1daca](https://github.com/zhang-brook/schema-editor/commit/4a1daca))
+- **core:** Store imported SQL string defaults unquoted and restore quoting on output ([f7cfe85](https://github.com/zhang-brook/schema-editor/commit/f7cfe85))
+- **web:** Allow selecting text across settings pages ([28ebee7](https://github.com/zhang-brook/schema-editor/commit/28ebee7))
+
+### ♻️ Refactoring
+
+- **core:** Move field reference maintenance rules into core ([996696e](https://github.com/zhang-brook/schema-editor/commit/996696e))
+- **core:** Centralize table comment text conversion ([86efe1c](https://github.com/zhang-brook/schema-editor/commit/86efe1c))
+- **core:** Centralize common field ordering and reference rules ([fae5732](https://github.com/zhang-brook/schema-editor/commit/fae5732))
+- **web:** Reuse core field resolution in field actions ([c998754](https://github.com/zhang-brook/schema-editor/commit/c998754))
+- **web:** Introduce pluggable token theme system with brand theme packs ([f2cd0fc](https://github.com/zhang-brook/schema-editor/commit/f2cd0fc))
+- **web:** Rebuild top bar, icon rail and shared ui primitives ([f384b37](https://github.com/zhang-brook/schema-editor/commit/f384b37))
+
+### 🏡 Chores
+
+- **ui:** Add cdp snapshot harness for ui regression checks ([ed10a75](https://github.com/zhang-brook/schema-editor/commit/ed10a75))
+- Release v0.11.0-alpha.0 ([d021bf7](https://github.com/zhang-brook/schema-editor/commit/d021bf7))
+- **cli:** Bump schema-editor-cli to 0.1.0-alpha.1 ([20ec073](https://github.com/zhang-brook/schema-editor/commit/20ec073))
+
+### ✅ Tests
+
+- **core:** Complete common config fixture in SQL import test ([3bb3d07](https://github.com/zhang-brook/schema-editor/commit/3bb3d07))
+
 ## v0.11.0-alpha.0
 
 [compare changes](https://github.com/zhang-brook/schema-editor/compare/v0.10.0...v0.11.0-alpha.0)

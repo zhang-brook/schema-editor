@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.11.1-alpha.0
+
+[compare changes](https://github.com/zhang-brook/schema-editor/compare/v0.11.0...v0.11.1-alpha.0)
+
+### 🚀 Features
+
+- **web:** Keep app name fixed as Schema Editor across locales ([003c555](https://github.com/zhang-brook/schema-editor/commit/003c555))
+
 ## v0.11.0
 
 [compare changes](https://github.com/zhang-brook/schema-editor/compare/v0.10.0...v0.11.0)

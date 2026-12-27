@@ -1,5 +1,33 @@
 # Changelog
 
+## v0.11.1
+
+[compare changes](https://github.com/zhang-brook/schema-editor/compare/v0.11.0...v0.11.1)
+
+### 🚀 Features
+
+- **web:** Keep app name fixed as Schema Editor across locales ([003c555](https://github.com/zhang-brook/schema-editor/commit/003c555))
+- **core:** Expose unified type candidates and per-column choices for SQL import ([ec7699a](https://github.com/zhang-brook/schema-editor/commit/ec7699a))
+- **web:** Add optional unified type matching with per-column override in SQL import ([6f7198c](https://github.com/zhang-brook/schema-editor/commit/6f7198c))
+
+### 🩹 Bug Fixes
+
+- **web:** Default SQL import unified type matching to on ([32c2188](https://github.com/zhang-brook/schema-editor/commit/32c2188))
+
+### ♻️ Refactoring
+
+- **core:** Add SqlDialectSyntax interface with per-dialect implementations ([28147de](https://github.com/zhang-brook/schema-editor/commit/28147de))
+- **core:** Route SQL output through SqlDialectSyntax ([965957d](https://github.com/zhang-brook/schema-editor/commit/965957d))
+
+### 📖 Documentation
+
+- Add AGENTS.md development guidelines ([29d6bc0](https://github.com/zhang-brook/schema-editor/commit/29d6bc0))
+
+### 🏡 Chores
+
+- Release v0.11.1-alpha.0 ([6ef0fb8](https://github.com/zhang-brook/schema-editor/commit/6ef0fb8))
+- Release v0.11.1-alpha.1 ([daa5f03](https://github.com/zhang-brook/schema-editor/commit/daa5f03))
+
 ## v0.11.1-alpha.1
 
 [compare changes](https://github.com/zhang-brook/schema-editor/compare/v0.11.0...v0.11.1-alpha.1)

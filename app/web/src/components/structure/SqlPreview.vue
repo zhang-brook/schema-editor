@@ -215,8 +215,6 @@ function copyToClipboard() {
   min-height: 0;
   overflow: auto;
   background: var(--code-bg);
-  /* The settings shell disables selection globally; the SQL body opts back in so text can be selected and copied by hand */
-  user-select: text;
   cursor: text;
 }
 

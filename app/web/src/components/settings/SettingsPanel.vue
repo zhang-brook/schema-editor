@@ -30,7 +30,6 @@ const store = useEditorStore()
   height: 100%;
   background: var(--canvas);
   overflow: hidden;
-  user-select: none;
 }
 
 /* Right content: vertical flex; children stretch to full width by default */

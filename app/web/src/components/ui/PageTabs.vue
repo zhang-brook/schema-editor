@@ -44,6 +44,7 @@ const emit = defineEmits<{
   font-weight: 500;
   color: var(--fg-muted);
   cursor: pointer;
+  user-select: none;
   transition: color 0.15s ease, border-color 0.15s ease;
 }
 

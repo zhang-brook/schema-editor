@@ -46,6 +46,7 @@ const tabs: { id: SettingsTab; icon: Component; labelKey: string }[] = [
   align-items: center;
   padding: 10px 0;
   gap: 4px;
+  user-select: none;
 }
 
 .ps-rail-item {

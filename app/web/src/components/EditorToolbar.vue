@@ -16,9 +16,10 @@ import {
   desktopPlatform,
   isDesktop,
 } from '@/composables/useWindowChrome'
+import { APP_NAME } from '@/utils/constants'
 
 const store = useEditorStore()
-const { t, locale } = useI18n()
+const { locale } = useI18n()
 
 /** Desktop chrome: the integrated mode merges the caption controls into this menu bar */
 const integratedChrome = computed(
@@ -39,8 +40,8 @@ const displayTitle = computed(() => store.projectName.trim())
 /** Window title: project name - app name; app name only when no project name is set. A dot marker is added for unsaved changes */
 watchEffect(() => {
   const base = displayTitle.value
-    ? `${displayTitle.value} - ${t('app.title')}`
-    : t('app.title')
+    ? `${displayTitle.value} - ${APP_NAME}`
+    : APP_NAME
   document.title = store.hasUnsavedChanges ? `● ${base}` : base
 })
 

@@ -1,3 +1,6 @@
+/** Application display name, identical across locales */
+export const APP_NAME = 'Schema Editor'
+
 /** GitHub repository URL */
 export const GITHUB_REPO_URL = 'https://github.com/zhang-brook/schema-editor'
 

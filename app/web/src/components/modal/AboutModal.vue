@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { APP_VERSION, BUILD_TIME, COMMIT_ID } from '@/utils/build-info'
-import { GITHUB_REPO_URL, changelogUrl } from '@/utils/constants'
+import { APP_NAME, GITHUB_REPO_URL, changelogUrl } from '@/utils/constants'
 import { updateStatusLabel, useDesktopUpdate } from '@/composables/useDesktopUpdate'
 import { useEscClose } from '@/composables/useEscClose'
 import { useEnterConfirm } from '@/composables/useEnterConfirm'
@@ -111,7 +111,7 @@ const bracket = computed(() => (locale.value.startsWith('zh') ? ['（', '）'] :
           <img :src="logoUrl" alt="Logo" class="about-logo-img" />
         </div>
         <div class="about-info">
-          <div class="about-name">{{ $t('app.title') }}</div>
+          <div class="about-name">{{ APP_NAME }}</div>
           <div class="about-version">{{ $t('about.version') }} {{ APP_VERSION }}</div>
           <div class="about-meta">
             <div class="about-meta-row">

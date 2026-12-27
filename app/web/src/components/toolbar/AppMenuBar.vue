@@ -15,7 +15,7 @@ import {
 import { useEditorStore } from '@/stores/editor'
 import logoUrl from '@/assets/logo.svg'
 import AboutModal from '@/components/modal/AboutModal.vue'
-import { GITHUB_REPO_URL, GITHUB_ISSUE_URL, changelogUrl } from '@/utils/constants'
+import { APP_NAME, GITHUB_REPO_URL, GITHUB_ISSUE_URL, changelogUrl } from '@/utils/constants'
 import { APP_VERSION } from '@/utils/build-info'
 import { folderLabel, useRecentFolders } from '@/composables/useRecentFolders'
 
@@ -47,7 +47,7 @@ function onFileMenuOpen(open: boolean) {
   <div class="menu-bar-left">
     <template v-if="showBrand">
       <img :src="logoUrl" alt="Logo" class="menu-bar-logo" />
-      <span class="menu-bar-brand">{{ $t('app.title') }}</span>
+      <span class="menu-bar-brand">{{ APP_NAME }}</span>
     </template>
 
     <nav class="menubar" :aria-label="t('menu.file')">

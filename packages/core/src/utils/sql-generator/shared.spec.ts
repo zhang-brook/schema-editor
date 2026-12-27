@@ -7,9 +7,11 @@ import {
   formatSqlDefault,
   isStringTypeField,
   resolveFieldTypeForDialect,
-  resolveIndexName,
   resolveQuoteDefault,
 } from './shared'
+import { resolveIndexName } from './index'
+import { mysqlSyntax } from './mysql'
+import { postgresqlSyntax } from './postgresql'
 
 function field(name: string, extra: Partial<Field> = {}): Field {
   return { field_name: name, field_type: 'varchar', ...extra }
@@ -21,29 +23,34 @@ function index(extra: Partial<Index> = {}): Index {
 
 describe('formatSqlDefault', () => {
   it('numbers and booleans are output as-is', () => {
-    expect(formatSqlDefault(0, false)).toBe('0')
-    expect(formatSqlDefault(3.14, false)).toBe('3.14')
-    expect(formatSqlDefault(true, false)).toBe('true')
-    expect(formatSqlDefault(false, true)).toBe("'false'")
+    expect(formatSqlDefault(0, false, mysqlSyntax)).toBe('0')
+    expect(formatSqlDefault(3.14, false, mysqlSyntax)).toBe('3.14')
+    expect(formatSqlDefault(true, false, mysqlSyntax)).toBe('true')
+    expect(formatSqlDefault(false, true, mysqlSyntax)).toBe("'false'")
   })
 
   it('null and undefined literals are output', () => {
-    expect(formatSqlDefault(null, false)).toBe('null')
-    expect(formatSqlDefault(undefined, false)).toBe('undefined')
+    expect(formatSqlDefault(null, false, mysqlSyntax)).toBe('null')
+    expect(formatSqlDefault(undefined, false, mysqlSyntax)).toBe('undefined')
   })
 
   it('string defaults other than NULL are output as-is', () => {
-    expect(formatSqlDefault('abc' as JsonValue, false)).toBe('abc')
-    expect(formatSqlDefault('abc', true)).toBe("'abc'")
+    expect(formatSqlDefault('abc' as JsonValue, false, mysqlSyntax)).toBe('abc')
+    expect(formatSqlDefault('abc', true, mysqlSyntax)).toBe("'abc'")
   })
 
   it('single quotes are escaped when wrapping in quotes', () => {
-    expect(formatSqlDefault("O'Neil", true)).toBe("'O''Neil'")
+    expect(formatSqlDefault("O'Neil", true, mysqlSyntax)).toBe("'O''Neil'")
+  })
+
+  it('quoted defaults use the dialect string literal escaping', () => {
+    expect(formatSqlDefault('C:\\new', true, mysqlSyntax)).toBe("'C:\\\\new'")
+    expect(formatSqlDefault('C:\\new', true, postgresqlSyntax)).toBe("'C:\\new'")
   })
 
   it('CURRENT_TIMESTAMP expressions are always output as-is', () => {
-    expect(formatSqlDefault('CURRENT_TIMESTAMP', true)).toBe('CURRENT_TIMESTAMP')
-    expect(formatSqlDefault('CURRENT_TIMESTAMP(3) ON UPDATE', true)).toBe('CURRENT_TIMESTAMP(3) ON UPDATE')
+    expect(formatSqlDefault('CURRENT_TIMESTAMP', true, mysqlSyntax)).toBe('CURRENT_TIMESTAMP')
+    expect(formatSqlDefault('CURRENT_TIMESTAMP(3) ON UPDATE', true, mysqlSyntax)).toBe('CURRENT_TIMESTAMP(3) ON UPDATE')
   })
 })
 

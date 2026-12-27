@@ -75,6 +75,11 @@ describe('MySQL initial data insert modes', () => {
     )
   })
 
+  it('escapes string values with the MySQL string literal rules (backslash / newline)', () => {
+    const sql = generateInitialDataMySQL(usersTable(), [{ id: 1, name: 'C:\\new', email: 'a\nb' }])
+    expect(sql).toContain("(1, 'C:\\\\new', 'a\\nb')")
+  })
+
   it('passes the table insert mode through the whole-schema generator', () => {
     const schemas: Schema[] = [{ schema: 'app', tables: [usersTable()] }]
     const initialDataMap = new Map([['app/users', { rows: [{ data: rows[0]! }], insert_mode: 'ignore' as const }]])
@@ -163,6 +168,11 @@ describe('PostgreSQL initial data insert modes', () => {
       'INSERT INTO "app"."users" ("id", "name") VALUES\n  (1, \'Alice\')\n'
       + 'ON CONFLICT ("id") DO UPDATE SET\n  "name" = EXCLUDED."name";\n',
     )
+  })
+
+  it('keeps newlines and backslashes raw in string values (standard-conforming PostgreSQL literals)', () => {
+    const sql = generateInitialDataPostgreSQL(usersTable(), 'app', [{ id: 1, name: 'C:\\new', email: 'a\nb' }], undefined, null)
+    expect(sql).toContain("(1, 'C:\\new', 'a\nb')")
   })
 
   it('inherits the project default mode through the whole-schema generator', () => {

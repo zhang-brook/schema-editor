@@ -48,6 +48,17 @@ describe('quoteIdent', () => {
     expect(postgresqlSyntax.quoteIdent('users', noQuoteConfig)).toBe('users')
     expect(sqliteSyntax.quoteIdent('users', noQuoteConfig)).toBe('users')
   })
+
+  it('every dialect escapes an embedded quote character consistently while quoting', () => {
+    expect(mysqlSyntax.quoteIdent('a`b', commonConfig)).toBe('`a``b`')
+    expect(postgresqlSyntax.quoteIdent('a"b', commonConfig)).toBe('"a""b"')
+    expect(sqliteSyntax.quoteIdent('a"b', commonConfig)).toBe('"a""b"')
+  })
+
+  it('unquoted identifiers stay raw (nothing to escape when quoting is disabled)', () => {
+    expect(postgresqlSyntax.quoteIdent('a"b', noQuoteConfig)).toBe('a"b')
+    expect(sqliteSyntax.quoteIdent('a"b', noQuoteConfig)).toBe('a"b')
+  })
 })
 
 describe('stringLiteral', () => {

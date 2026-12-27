@@ -5,8 +5,9 @@ export const ALL_SQL_DIALECTS: SqlDialect[] = ['mysql', 'postgresql', 'sqlite']
 
 // ===== Common field resolution =====
 
-import type { CommonConfig, Field, Table, Schema, InitialData, InitialDataRow, InitialDataInsertMode, JsonValue, JsonObject, TypeCaseMode, CommentOption, Index } from '../../types/schema'
+import type { CommonConfig, Field, Table, Schema, InitialData, InitialDataRow, InitialDataInsertMode, JsonValue, JsonObject, TypeCaseMode, CommentOption } from '../../types/schema'
 import { resolveDialectOverride } from '../dialect-resolver'
+import type { SqlDialectSyntax } from './syntax'
 
 export function resolveField(field: Field, commonConfig: CommonConfig | null): Field {
   if (field.use_common_used_fields && commonConfig) {
@@ -18,56 +19,8 @@ export function resolveField(field: Field, commonConfig: CommonConfig | null): F
 // ===== Index name resolution =====
 
 /** Whether the name consists only of {pre} / {post} placeholders (core name cleared) */
-function isAffixOnly(name: string | undefined): boolean {
+export function isAffixOnly(name: string | undefined): boolean {
   return !!name && name.replace('{pre}', '').replace('{post}', '') === ''
-}
-
-/**
- * Resolve the {pre} / {post} placeholders in an index name and return the final name.
- * Prefix rules differ by dialect and index type (consistent with CREATE TABLE and index DDL in mysql.ts / postgresql.ts / sqlite.ts):
- * - mysql:      {pre} → uk_ / idx_
- * - sqlite:     {pre} → uk_ / idx_
- * - postgresql: {pre} → uk__<table>__ / idx__<table>__ (index names are database-wide unique, so the table name is included)
- *
- * {post} expands to an empty string for all three dialects. Missing index names (not filled in, or use_default_name checked) are handled per dialect:
- * - mysql:      return undefined and let the caller omit the name (MySQL names it after the first column)
- * - sqlite:     fall back to "prefix + joined column names" (CREATE INDEX requires a name)
- * - postgresql: fall back to "prefix + joined column names" (the prefix already contains the table name; CREATE INDEX / CONSTRAINT requires a name)
- *
- * @param index     index configuration
- * @param dialect   target dialect
- * @param tableName owning table name (only needed for the postgresql prefix)
- */
-export function resolveIndexName(index: Index, dialect: SqlDialect, tableName: string): string | undefined {
-  const indexType = resolveDialectOverride(index, dialect, 'type', index.type)
-  // With "default" checked no index name is given: ignore name and the per-dialect name overrides
-  const configuredName = index.use_default_name
-    ? undefined
-    : resolveDialectOverride(index, dialect, 'name', index.name)
-  // A name left with only {pre}/{post} placeholders also counts as unspecified, otherwise it would expand to a bare prefix (e.g. uk_)
-  const indexName = isAffixOnly(configuredName) ? undefined : configuredName
-
-  switch (dialect) {
-    case 'sqlite': {
-      const prefix = indexType === 'unique' ? 'uk_' : 'idx_'
-      return (
-        indexName?.replace('{pre}', prefix).replace('{post}', '') ||
-        `${prefix}${index.columns.map(c => c.name).join('_')}`
-      )
-    }
-    case 'postgresql': {
-      const prefix = indexType === 'unique' ? `uk__${tableName}__` : `idx__${tableName}__`
-      return (
-        indexName?.replace('{pre}', prefix).replace('{post}', '') ||
-        `${prefix}${index.columns.map(c => c.name).join('_')}`
-      )
-    }
-    default:
-    case 'mysql': {
-      const prefix = indexType === 'unique' ? 'uk_' : 'idx_'
-      return indexName?.replace('{pre}', prefix).replace('{post}', '')
-    }
-  }
 }
 
 // ===== Unified type resolution =====
@@ -186,17 +139,17 @@ export function resolveQuoteDefault(
 /**
  * Format an SQL DEFAULT value
  * - Special SQL expressions (e.g. CURRENT_TIMESTAMP) are emitted as-is
- * - quote=true wraps the value in single quotes and escapes it
+ * - quote=true wraps the value in a dialect string literal via `syntax.stringLiteral`
  * - quote=false emits the value as-is (suitable for numbers, booleans, etc.)
  */
-export function formatSqlDefault(value: JsonValue, quote: boolean): string {
+export function formatSqlDefault(value: JsonValue, quote: boolean, syntax: SqlDialectSyntax): string {
   const str = String(value)
   // Special SQL expression: keep as-is
   if (typeof value === 'string' && (value === 'CURRENT_TIMESTAMP' || value.includes('CURRENT_TIMESTAMP'))) {
     return str
   }
   if (quote) {
-    return `'${str.replace(/'/g, "''")}'`
+    return syntax.stringLiteral(str)
   }
   return str
 }
@@ -205,10 +158,7 @@ export function formatSqlDefault(value: JsonValue, quote: boolean): string {
 
 /** Get an option's value for the given dialect (dialect override first, otherwise the generic value) */
 function resolveOptionValue(opt: CommentOption, dialect: SqlDialect): string {
-  if (dialect === 'mysql') return (opt.mysql ?? opt.value ?? '').trim()
-  if (dialect === 'postgresql') return (opt.postgresql ?? opt.value ?? '').trim()
-  if (dialect === 'sqlite') return (opt.sqlite ?? opt.value ?? '').trim()
-  return ''
+  return (opt[dialect] ?? opt.value ?? '').trim()
 }
 
 /** Render a field default value as display text for a dialect (boolean: mysql/sqlite→1/0, pg→TRUE/FALSE) */
@@ -446,25 +396,21 @@ export function filterInitialDataRows(
  * - Structured: set `strategy` + `columns` → `PARTITION BY <strategy> (col1, col2)`
  * - Raw: set only `expression` → `PARTITION BY <expression>`
  *
- * Partition column names are quoted by each dialect's identifier rules (backticks for MySQL, double quotes for PostgreSQL / SQLite).
+ * Partition column names are quoted through the given dialect syntax (`syntax.quoteIdent`), and the partition config
+ * is read from `table.partition[syntax.dialect]`.
  *
- * Note: SQLite does not support `PARTITION BY`; its partition config is kept only as a structural placeholder and no clause is generated.
+ * Note: SQLite does not support `PARTITION BY`; its partition config is kept only as a structural placeholder and the
+ * SQLite generator never calls this function.
  */
 export function getTablePartitionClause(
   table: Table,
-  dialect: SqlDialect,
+  syntax: SqlDialectSyntax,
   commonConfig: CommonConfig | null,
 ): string {
-  const cfg = table.partition?.[dialect]
+  const cfg = table.partition?.[syntax.dialect]
   if (!cfg) return ''
-  // SQLite has no partitioned table syntax
-  if (dialect === 'sqlite') return ''
 
-  const quote = (name: string): string => {
-    if (dialect === 'mysql') return `\`${name}\``
-    const shouldQuote = commonConfig?.default_config?.postgresql?.quote_identifiers ?? true
-    return shouldQuote ? `"${name}"` : name
-  }
+  const quote = (name: string): string => syntax.quoteIdent(name, commonConfig)
 
   // Structured mode: strategy + columns
   if (cfg.strategy && cfg.columns && cfg.columns.length > 0) {

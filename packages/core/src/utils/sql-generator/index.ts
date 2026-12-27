@@ -7,7 +7,7 @@
  * Single-table DDL (generateTableXXX) has inconsistent signatures (PostgreSQL needs schemaName), so it is not part of this registry.
  */
 
-import type { CommonConfig, Schema, InitialData } from '../../types/schema'
+import type { CommonConfig, Schema, InitialData, Index } from '../../types/schema'
 import type { SqlDialect } from './shared'
 import { generateSchemaMySQL, generateInitialDataAllMySQL } from './mysql'
 import { generateSchemaPostgreSQL, generateInitialDataAllPostgreSQL } from './postgresql'
@@ -50,4 +50,12 @@ export const DIALECT_SYNTAX: Record<SqlDialect, SqlDialectSyntax> = {
   mysql: mysqlSyntax,
   postgresql: postgresqlSyntax,
   sqlite: sqliteSyntax,
+}
+
+/**
+ * Resolve the {pre} / {post} placeholders in an index name for the given dialect.
+ * Convenience dispatcher over DIALECT_SYNTAX; the dialect rules live in each dialect's implementation.
+ */
+export function resolveIndexName(index: Index, dialect: SqlDialect, tableName: string): string | undefined {
+  return DIALECT_SYNTAX[dialect].resolveIndexName(index, tableName)
 }

@@ -1,5 +1,5 @@
-import type { CommonConfig, Schema, Table, Field, InitialData, InitialDataInsertMode, JsonObject } from '../../types/schema'
-import { getTableColumnNames, resolveInitialDataInsertMode, renderCommentBeforeField, renderCommentBeforeTable, resolveField, resolveFieldTypeForDialect, resolveQuoteDefault, formatSqlDefault, getTablePreSql, getTablePostSql, getSchemaPreSql, getSchemaPostSql, fmtPrePostSql, getInitialDataPreSql, getInitialDataPostSql, filterInitialDataRows, buildFieldComment, resolveIndexName } from './shared'
+import type { CommonConfig, Schema, Table, Field, Index, InitialData, InitialDataInsertMode, JsonObject } from '../../types/schema'
+import { getTableColumnNames, resolveInitialDataInsertMode, renderCommentBeforeField, renderCommentBeforeTable, resolveField, resolveFieldTypeForDialect, resolveQuoteDefault, formatSqlDefault, getTablePreSql, getTablePostSql, getSchemaPreSql, getSchemaPostSql, fmtPrePostSql, getInitialDataPreSql, getInitialDataPostSql, filterInitialDataRows, buildFieldComment, isAffixOnly } from './shared'
 import { splitColumnForSql } from '../index-column-utils'
 import { resolveDialectOverride } from '../dialect-resolver'
 import { resolveIndexWhere } from '../index-where'
@@ -21,14 +21,39 @@ import type { SqlDialectSyntax } from './syntax'
 /** Decide from commonConfig whether to double-quote SQLite identifiers (double quotes are SQLite's standard quoting character) */
 function quoteIdent(name: string, commonConfig: CommonConfig | null): string {
   const shouldQuote = commonConfig?.default_config?.sqlite?.quote_identifiers ?? true
-  return shouldQuote ? `"${name}"` : name
+  return shouldQuote ? `"${name.replace(/"/g, '""')}"` : name
 }
 
 /** SQLite implementation of the dialect syntax primitives */
 export const sqliteSyntax: SqlDialectSyntax = {
+  dialect: 'sqlite',
   quoteIdent,
   stringLiteral: (text) => `'${text.replace(/'/g, "''")}'`,
-  resolveIndexName: (index, tableName) => resolveIndexName(index, 'sqlite', tableName),
+  resolveIndexName,
+}
+
+/**
+ * Resolve the {pre} / {post} placeholders in an index name and return the final name for SQLite.
+ * {pre} → uk_ / idx_; {post} expands to an empty string.
+ * A missing index name (not filled in, or use_default_name checked) falls back to "prefix + joined column names"
+ * (CREATE INDEX requires a name).
+ *
+ * @param index     index configuration
+ * @param _tableName owning table name (unused: SQLite index names are database-scoped)
+ */
+function resolveIndexName(index: Index, _tableName: string): string | undefined {
+  const indexType = resolveDialectOverride(index, 'sqlite', 'type', index.type)
+  // With "default" checked no index name is given: ignore name and the per-dialect name overrides
+  const configuredName = index.use_default_name
+    ? undefined
+    : resolveDialectOverride(index, 'sqlite', 'name', index.name)
+  // A name left with only {pre}/{post} placeholders also counts as unspecified, otherwise it would expand to a bare prefix (e.g. uk_)
+  const indexName = isAffixOnly(configuredName) ? undefined : configuredName
+  const prefix = indexType === 'unique' ? 'uk_' : 'idx_'
+  return (
+    indexName?.replace('{pre}', prefix).replace('{post}', '') ||
+    `${prefix}${index.columns.map(c => c.name).join('_')}`
+  )
 }
 
 /** Build the index column list (including sort direction) */
@@ -74,7 +99,7 @@ function getFieldDefinitionSQLite(field: Field, commonConfig: CommonConfig | nul
       fieldDef += ` DEFAULT ${defaultValue}`
     } else {
       const shouldQuote = resolveQuoteDefault(field, commonConfig)
-      fieldDef += ` DEFAULT ${formatSqlDefault(defaultValue, shouldQuote)}`
+      fieldDef += ` DEFAULT ${formatSqlDefault(defaultValue, shouldQuote, sqliteSyntax)}`
     }
   }
 
@@ -162,7 +187,7 @@ export function generateTableSQLite(table: Table, commonConfig: CommonConfig | n
   table.indexes.forEach(index => {
     const indexType = resolveDialectOverride(index, 'sqlite', 'type', index.type)
     if (indexType === 'unique' && !resolveIndexWhere(index, table, 'sqlite', commonConfig)) {
-      const indexName = resolveIndexName(index, 'sqlite', table.name)!
+      const indexName = resolveIndexName(index, table.name)!
       let def = `  CONSTRAINT ${quoteIdent(indexName, commonConfig)} UNIQUE (${indexColumnList(index.columns, commonConfig)})`
       // SQLite has no COMMENT ON INDEX; index comments are emitted as comment lines
       if (index.comment) {
@@ -194,7 +219,7 @@ export function generateTableSQLite(table: Table, commonConfig: CommonConfig | n
       if (index.comment) {
         sql += `-- ${index.comment}\n`
       }
-      const indexName = resolveIndexName(index, 'sqlite', table.name)!
+      const indexName = resolveIndexName(index, table.name)!
       const keyword = indexType === 'unique' ? 'CREATE UNIQUE INDEX' : 'CREATE INDEX'
       const whereClause = where ? ` WHERE ${where}` : ''
       sql += `${keyword} ${quoteIdent(indexName, commonConfig)} ON ${qTableName} (${indexColumnList(index.columns, commonConfig)})${whereClause};\n`
@@ -267,11 +292,11 @@ export function formatSqlValue(val: unknown, isExpr = false): string {
   if (typeof val === 'string') {
     // Flagged as a SQL expression (e.g. CURRENT_TIMESTAMP()): emit as-is without quotes
     if (isExpr) return val
-    // Escape single quotes: ' → ''
-    return `'${val.replace(/'/g, "''")}'`
+    // Quoted string literal (SQLite escaping rules)
+    return sqliteSyntax.stringLiteral(val)
   }
   // Objects/arrays etc.: JSON-serialize, then treat as a string
-  return `'${JSON.stringify(val).replace(/'/g, "''")}'`
+  return sqliteSyntax.stringLiteral(JSON.stringify(val))
 }
 
 /** Generate INSERT statements for a single table */

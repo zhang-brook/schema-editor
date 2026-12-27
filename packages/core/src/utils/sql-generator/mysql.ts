@@ -1,5 +1,5 @@
 import type { CommonConfig, Schema, Table, Field, Index, InitialData, InitialDataInsertMode, JsonObject } from '../../types/schema'
-import { getTableColumnNames, getPrimaryKeyColumnNames, resolveInitialDataInsertMode, renderCommentBeforeField, renderCommentBeforeTable, resolveField, resolveFieldTypeForDialect, resolveQuoteDefault, formatSqlDefault, getTablePreSql, getTablePostSql, getSchemaPreSql, getSchemaPostSql, fmtPrePostSql, getInitialDataPreSql, getInitialDataPostSql, filterInitialDataRows, getTablePartitionClause, buildFieldComment, resolveIndexName } from './shared'
+import { getTableColumnNames, getPrimaryKeyColumnNames, resolveInitialDataInsertMode, renderCommentBeforeField, renderCommentBeforeTable, resolveField, resolveFieldTypeForDialect, resolveQuoteDefault, formatSqlDefault, getTablePreSql, getTablePostSql, getSchemaPreSql, getSchemaPostSql, fmtPrePostSql, getInitialDataPreSql, getInitialDataPostSql, filterInitialDataRows, getTablePartitionClause, buildFieldComment, isAffixOnly } from './shared'
 import { splitColumnForSql } from '../index-column-utils'
 import { resolveDialectOverride } from '../dialect-resolver'
 import { buildMysqlActiveExpression, resolveIndexLogicalDelete } from '../logical-delete'
@@ -29,15 +29,37 @@ function escapeMySqlStringLiteral(text: string): string {
 
 /** MySQL implementation of the dialect syntax primitives */
 export const mysqlSyntax: SqlDialectSyntax = {
-  quoteIdent: (name) => `\`${name}\``,
+  dialect: 'mysql',
+  quoteIdent: (name) => `\`${name.replace(/`/g, '``')}\``,
   stringLiteral: (text) => `'${escapeMySqlStringLiteral(text)}'`,
-  resolveIndexName: (index, tableName) => resolveIndexName(index, 'mysql', tableName),
+  resolveIndexName,
+}
+
+/**
+ * Resolve the {pre} / {post} placeholders in an index name and return the final name for MySQL.
+ * {pre} → uk_ / idx_; {post} expands to an empty string.
+ * A missing index name (not filled in, or use_default_name checked) returns undefined and lets the caller omit the
+ * name (MySQL names it after the first column).
+ *
+ * @param index     index configuration
+ * @param _tableName owning table name (unused: MySQL index names are table-scoped)
+ */
+function resolveIndexName(index: Index, _tableName: string): string | undefined {
+  const indexType = resolveDialectOverride(index, 'mysql', 'type', index.type)
+  // With "default" checked no index name is given: ignore name and the per-dialect name overrides
+  const configuredName = index.use_default_name
+    ? undefined
+    : resolveDialectOverride(index, 'mysql', 'name', index.name)
+  // A name left with only {pre}/{post} placeholders also counts as unspecified, otherwise it would expand to a bare prefix (e.g. uk_)
+  const indexName = isAffixOnly(configuredName) ? undefined : configuredName
+  const prefix = indexType === 'unique' ? 'uk_' : 'idx_'
+  return indexName?.replace('{pre}', prefix).replace('{post}', '')
 }
 
 // ===== Table field definitions =====
 
 function getFieldDefinitionMySQL(field: Field, commonConfig: CommonConfig | null): string {
-  let fieldDef = `\`${field.field_name}\``
+  let fieldDef = mysqlSyntax.quoteIdent(field.field_name, commonConfig)
 
   // Use the unified type resolution chain to get the final type + length + scale
   const resolved = resolveFieldTypeForDialect(field, 'mysql', commonConfig)
@@ -88,7 +110,7 @@ function getFieldDefinitionMySQL(field: Field, commonConfig: CommonConfig | null
       fieldDef += ` DEFAULT ${defaultValue ? 1 : 0}`
     } else {
       const shouldQuote = resolveQuoteDefault(field, commonConfig)
-      fieldDef += ` DEFAULT ${formatSqlDefault(defaultValue, shouldQuote)}`
+      fieldDef += ` DEFAULT ${formatSqlDefault(defaultValue, shouldQuote, mysqlSyntax)}`
     }
   }
 
@@ -103,7 +125,7 @@ function getFieldDefinitionMySQL(field: Field, commonConfig: CommonConfig | null
   // COMMENT
   const finalComment = buildFieldComment(field, 'mysql')
   if (finalComment) {
-    fieldDef += ` COMMENT '${escapeMySqlStringLiteral(finalComment)}'`
+    fieldDef += ` COMMENT ${mysqlSyntax.stringLiteral(finalComment)}`
   }
 
   if (field.is_commented_out) {
@@ -126,7 +148,7 @@ function getMySQLIndexDefinition(index: Index, table: Table, commonConfig: Commo
   }
 
   // When resolveIndexName returns undefined (missing name), omit the index name and let MySQL name it automatically
-  const indexName = resolveIndexName(index, 'mysql', '')
+  const indexName = mysqlSyntax.resolveIndexName(index, '')
 
   // If no type is specified, default to BTREE (MySQL's default index type)
   const finalIndexUsing = indexUsing ? ' USING ' + indexUsing.toUpperCase() : ''
@@ -147,18 +169,18 @@ function getMySQLIndexDefinition(index: Index, table: Table, commonConfig: Commo
       return `(${buildMysqlActiveExpression(c.name, logicalDelete.field)})${sortPart}`
     }
     const { name, sortPart } = splitColumnForSql(c, 'mysql')
-    return '`' + name + '`' + sortPart
+    return mysqlSyntax.quoteIdent(name, commonConfig) + sortPart
   }).join(', ')
 
   // Determine the index comment (field-level comment, not a dialect override)
   let commentPart = ''
   const idxComment = index.comment
   if (idxComment) {
-    commentPart = ` COMMENT '${escapeMySqlStringLiteral(idxComment)}'`
+    commentPart = ` COMMENT ${mysqlSyntax.stringLiteral(idxComment)}`
   }
 
   // Omit the index name when missing (MySQL allows this and names it after the first column)
-  const indexNameSql = indexName ? ` \`${indexName}\`` : ''
+  const indexNameSql = indexName ? ` ${mysqlSyntax.quoteIdent(indexName, commonConfig)}` : ''
 
   if (indexType === 'unique') {
     // Multi-column unique indexes must be declared explicitly as UNIQUE INDEX; single-column ones can be shortened to UNIQUE KEY
@@ -195,7 +217,7 @@ export function generateTableMySQL(table: Table, commonConfig: CommonConfig | nu
   // DDL generation strategy: drop_and_create | create_if_not_exists | create
   const ddlMode = commonConfig?.default_config?.table_ddl_mode ?? 'drop_and_create'
   if (ddlMode === 'drop_and_create') {
-    sql += `DROP TABLE IF EXISTS \`${table.name}\`;\n`
+    sql += `DROP TABLE IF EXISTS ${mysqlSyntax.quoteIdent(table.name, commonConfig)};\n`
   }
 
   // Check whether there is any real column (MySQL cannot create a table without columns)
@@ -208,11 +230,11 @@ export function generateTableMySQL(table: Table, commonConfig: CommonConfig | nu
   }
 
   if (ddlMode === 'create_if_not_exists') {
-    sql += `CREATE TABLE IF NOT EXISTS \`${table.name}\` (\n`
+    sql += `CREATE TABLE IF NOT EXISTS ${mysqlSyntax.quoteIdent(table.name, commonConfig)} (\n`
   } else if (ddlMode === 'create') {
-    sql += `CREATE TABLE \`${table.name}\` (\n`
+    sql += `CREATE TABLE ${mysqlSyntax.quoteIdent(table.name, commonConfig)} (\n`
   } else if (ddlMode === 'drop_and_create') {
-    sql += `CREATE TABLE \`${table.name}\` (\n`
+    sql += `CREATE TABLE ${mysqlSyntax.quoteIdent(table.name, commonConfig)} (\n`
   }
 
   // Field definitions
@@ -236,7 +258,7 @@ export function generateTableMySQL(table: Table, commonConfig: CommonConfig | nu
 
   const indexDefinitions: string[] = []
   if (primaryKeyFields.length > 0) {
-    const primaryKeyColumns = primaryKeyFields.map(field => `\`${field.field_name}\``).join(', ')
+    const primaryKeyColumns = primaryKeyFields.map(field => mysqlSyntax.quoteIdent(field.field_name, commonConfig)).join(', ')
     indexDefinitions.push(`  PRIMARY KEY (${primaryKeyColumns}) USING BTREE`)
   }
 
@@ -273,11 +295,11 @@ export function generateTableMySQL(table: Table, commonConfig: CommonConfig | nu
   }
 
   // PARTITION BY is emitted after the closing parenthesis (MySQL requires it after all table options)
-  const partitionClause = getTablePartitionClause(table, 'mysql', commonConfig)
+  const partitionClause = getTablePartitionClause(table, mysqlSyntax, commonConfig)
   if (partitionClause) {
     sql += ` ${partitionClause}`
   }
-  sql += ` COMMENT = '${escapeMySqlStringLiteral(table.comment)}'`
+  sql += ` COMMENT = ${mysqlSyntax.stringLiteral(table.comment)}`
   sql += ' ROW_FORMAT = Dynamic;\n'
 
   // Table post-SQL
@@ -344,11 +366,11 @@ export function formatSqlValue(val: unknown, isExpr = false): string {
   if (typeof val === 'string') {
     // Marked as an SQL expression (e.g. CURRENT_TIMESTAMP()): emit as-is without quotes
     if (isExpr) return val
-    // Escape single quotes: ' → ''
-    return `'${val.replace(/'/g, "''")}'`
+    // Quoted string literal (MySQL escaping rules)
+    return mysqlSyntax.stringLiteral(val)
   }
   // Objects/arrays and the like: JSON-serialize and emit as a string
-  return `'${JSON.stringify(val).replace(/'/g, "''")}'`
+  return mysqlSyntax.stringLiteral(JSON.stringify(val))
 }
 
 /** Generate INSERT statements for a single table */
@@ -363,7 +385,7 @@ export function generateInitialDataMySQL(
   const cols = getTableColumnNames(table, commonConfig)
   if (cols.length === 0 || rows.length === 0) return ''
 
-  const colList = cols.map(c => `\`${c}\``).join(', ')
+  const colList = cols.map(c => mysqlSyntax.quoteIdent(c, commonConfig)).join(', ')
 
   // Row comments (only non-null ones are emitted)
   let comments = ''
@@ -390,11 +412,11 @@ export function generateInitialDataMySQL(
     const primaryKey = getPrimaryKeyColumnNames(table, commonConfig)
     const updateColumns = cols.filter(col => !primaryKey.includes(col))
     const assignments = (updateColumns.length > 0 ? updateColumns : cols.slice(0, 1))
-      .map(col => `  \`${col}\` = VALUES(\`${col}\`)`)
+      .map(col => `  ${mysqlSyntax.quoteIdent(col, commonConfig)} = VALUES(${mysqlSyntax.quoteIdent(col, commonConfig)})`)
     conflictClause = `\nON DUPLICATE KEY UPDATE\n${assignments.join(',\n')}`
   }
 
-  return `${comments}${keyword} \`${table.name}\` (${colList}) VALUES\n${valueRows.join(',\n')}${conflictClause};\n`
+  return `${comments}${keyword} ${mysqlSyntax.quoteIdent(table.name, commonConfig)} (${colList}) VALUES\n${valueRows.join(',\n')}${conflictClause};\n`
 }
 
 /** Generate the MySQL initial data INSERT summary for all schemas */
@@ -449,7 +471,7 @@ export function generateInitialDataAllMySQL(
         // sql += `-- ----------------------------\n`
         // sql += `-- Initial data for ${schema.schema}.${table.name}\n`
         // sql += `-- ----------------------------\n`
-        sql += `-- Insert data into \`${table.name}\`\n`
+        sql += `-- Insert data into ${mysqlSyntax.quoteIdent(table.name, commonConfig)}\n`
         sql += generateInitialDataMySQL(table, filtered.rows, filtered.rowComments, filtered.exprFields, commonConfig, resolveInitialDataInsertMode(initData, commonConfig))
         sql += '\n'
       }

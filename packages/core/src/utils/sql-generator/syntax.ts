@@ -1,4 +1,5 @@
 import type { CommonConfig, Index } from '../../types/schema'
+import type { SqlDialect } from './shared'
 
 /**
  * Dialect-specific output primitives.
@@ -8,6 +9,8 @@ import type { CommonConfig, Index } from '../../types/schema'
  * registry) instead of branching on the dialect name, so adding a dialect means adding a new implementation only.
  */
 export interface SqlDialectSyntax {
+  /** Which dialect this implementation belongs to (used for data-driven lookups such as `table.partition?.[dialect]`) */
+  readonly dialect: SqlDialect
   /** Quote an identifier the way this dialect does (including escaping an embedded quote character) */
   quoteIdent(name: string, commonConfig: CommonConfig | null): string
   /** Wrap text as a complete SQL string literal `'...'`, applying this dialect's escaping rules */

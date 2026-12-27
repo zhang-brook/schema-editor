@@ -1,5 +1,5 @@
-import type { CommonConfig, Schema, Table, Field, InitialData, InitialDataInsertMode, JsonObject } from '../../types/schema'
-import { getTableColumnNames, getPrimaryKeyColumnNames, resolveInitialDataInsertMode, renderCommentBeforeField, renderCommentBeforeTable, resolveField, resolveFieldTypeForDialect, resolveQuoteDefault, formatSqlDefault, getTablePreSql, getTablePostSql, getSchemaPreSql, getSchemaPostSql, fmtPrePostSql, getInitialDataPreSql, getInitialDataPostSql, filterInitialDataRows, getTablePartitionClause, buildFieldComment, resolveIndexName } from './shared'
+import type { CommonConfig, Schema, Table, Field, Index, InitialData, InitialDataInsertMode, JsonObject } from '../../types/schema'
+import { getTableColumnNames, getPrimaryKeyColumnNames, resolveInitialDataInsertMode, renderCommentBeforeField, renderCommentBeforeTable, resolveField, resolveFieldTypeForDialect, resolveQuoteDefault, formatSqlDefault, getTablePreSql, getTablePostSql, getSchemaPreSql, getSchemaPostSql, fmtPrePostSql, getInitialDataPreSql, getInitialDataPostSql, filterInitialDataRows, getTablePartitionClause, buildFieldComment, isAffixOnly } from './shared'
 import { splitColumnForSql } from '../index-column-utils'
 import { resolveDialectOverride } from '../dialect-resolver'
 import { resolveIndexWhere } from '../index-where'
@@ -15,7 +15,7 @@ import type { SqlDialectSyntax } from './syntax'
 /** Decide from commonConfig whether to double-quote PostgreSQL identifiers */
 function quoteIdent(name: string, commonConfig: CommonConfig | null): string {
   const shouldQuote = commonConfig?.default_config?.postgresql?.quote_identifiers ?? true
-  return shouldQuote ? `"${name}"` : name
+  return shouldQuote ? `"${name.replace(/"/g, '""')}"` : name
 }
 
 /**
@@ -33,9 +33,35 @@ function formatPgStringLiteral(text: string): string {
 
 /** PostgreSQL implementation of the dialect syntax primitives */
 export const postgresqlSyntax: SqlDialectSyntax = {
+  dialect: 'postgresql',
   quoteIdent,
   stringLiteral: formatPgStringLiteral,
-  resolveIndexName: (index, tableName) => resolveIndexName(index, 'postgresql', tableName),
+  resolveIndexName,
+}
+
+/**
+ * Resolve the {pre} / {post} placeholders in an index name and return the final name for PostgreSQL.
+ * {pre} → uk__<table>__ / idx__<table>__ (index names are database-wide unique, so the table name is included);
+ * {post} expands to an empty string.
+ * A missing index name (not filled in, or use_default_name checked) falls back to "prefix + joined column names"
+ * (the prefix already contains the table name; CREATE INDEX / CONSTRAINT requires a name).
+ *
+ * @param index     index configuration
+ * @param tableName owning table name (included in the prefix)
+ */
+function resolveIndexName(index: Index, tableName: string): string | undefined {
+  const indexType = resolveDialectOverride(index, 'postgresql', 'type', index.type)
+  // With "default" checked no index name is given: ignore name and the per-dialect name overrides
+  const configuredName = index.use_default_name
+    ? undefined
+    : resolveDialectOverride(index, 'postgresql', 'name', index.name)
+  // A name left with only {pre}/{post} placeholders also counts as unspecified, otherwise it would expand to a bare prefix (e.g. uk_)
+  const indexName = isAffixOnly(configuredName) ? undefined : configuredName
+  const prefix = indexType === 'unique' ? `uk__${tableName}__` : `idx__${tableName}__`
+  return (
+    indexName?.replace('{pre}', prefix).replace('{post}', '') ||
+    `${prefix}${index.columns.map(c => c.name).join('_')}`
+  )
 }
 
 /** Prefix every line with `--`: commenting only the first line of a multi-line statement leaves the rest executable */
@@ -81,7 +107,7 @@ function getFieldDefinitionPostgreSQL(field: Field, commonConfig: CommonConfig |
       fieldDef += ` DEFAULT ${defaultValue ? 'TRUE' : 'FALSE'}`
     } else {
       const shouldQuote = resolveQuoteDefault(field, commonConfig)
-      fieldDef += ` DEFAULT ${formatSqlDefault(defaultValue, shouldQuote)}`
+      fieldDef += ` DEFAULT ${formatSqlDefault(defaultValue, shouldQuote, postgresqlSyntax)}`
     }
   }
 
@@ -155,7 +181,7 @@ export function generateTablePostgreSQL(table: Table, schemaName: string, common
   table.indexes.forEach(index => {
     const indexType = resolveDialectOverride(index, 'postgresql', 'type', index.type)
     if (indexType === 'unique' && !resolveIndexWhere(index, table, 'postgresql', commonConfig)) {
-      const indexName = resolveIndexName(index, 'postgresql', table.name)!
+      const indexName = resolveIndexName(index, table.name)!
       indexDefinitions.push(`  CONSTRAINT ${quoteIdent(indexName, commonConfig)} UNIQUE (${index.columns.map(col => {
         const { name, sortPart } = splitColumnForSql(col, 'postgresql')
         return quoteIdent(name, commonConfig) + sortPart
@@ -170,7 +196,7 @@ export function generateTablePostgreSQL(table: Table, schemaName: string, common
   }
   sql += '\n)'
   // PARTITION BY is emitted after the closing parenthesis and before the semicolon
-  const partitionClause = getTablePartitionClause(table, 'postgresql', commonConfig)
+  const partitionClause = getTablePartitionClause(table, postgresqlSyntax, commonConfig)
   if (partitionClause) {
     sql += ` ${partitionClause}`
   }
@@ -188,7 +214,7 @@ export function generateTablePostgreSQL(table: Table, schemaName: string, common
       if (index.pre_comment) {
         sql += `-- ${index.pre_comment}\n`
       }
-      const indexName = resolveIndexName(index, 'postgresql', table.name)!
+      const indexName = resolveIndexName(index, table.name)!
       const keyword = indexType === 'unique' ? 'CREATE UNIQUE INDEX' : 'CREATE INDEX'
       const whereClause = where ? ` WHERE ${where}` : ''
       sql += `${keyword} ${quoteIdent(indexName, commonConfig)} ON ${qSchemaName}.${qTableName} (${index.columns.map(col => {
@@ -233,7 +259,7 @@ export function generateTablePostgreSQL(table: Table, schemaName: string, common
         isFirstIndex = false
         sql += '\n'
       }
-      const indexName = resolveIndexName(index, 'postgresql', table.name)!
+      const indexName = resolveIndexName(index, table.name)!
       sql += `COMMENT ON INDEX ${qSchemaName}.${quoteIdent(indexName, commonConfig)} IS ${formatPgStringLiteral(index.comment)};\n`
     }
   })
@@ -297,11 +323,11 @@ export function formatSqlValue(val: unknown, isExpr = false): string {
   if (typeof val === 'string') {
     // Flagged as a SQL expression (e.g. CURRENT_TIMESTAMP()): emit as-is without quotes
     if (isExpr) return val
-    // Escape single quotes: ' → ''
-    return `'${val.replace(/'/g, "''")}'`
+    // Quoted string literal (PostgreSQL escaping rules)
+    return postgresqlSyntax.stringLiteral(val)
   }
   // Objects/arrays etc.: JSON-serialize, then treat as a string
-  return `'${JSON.stringify(val).replace(/'/g, "''")}'`
+  return postgresqlSyntax.stringLiteral(JSON.stringify(val))
 }
 
 /**

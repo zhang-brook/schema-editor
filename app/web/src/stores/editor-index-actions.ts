@@ -1,6 +1,6 @@
 import type { Index, Table } from 'schema-editor-core/types/schema'
 import type { SqlDialect } from 'schema-editor-core/utils/sql-generator/shared'
-import { resolveIndexName } from 'schema-editor-core/utils/sql-generator/shared'
+import { resolveIndexName } from 'schema-editor-core/utils/sql-generator'
 import { formatIndexColumn } from 'schema-editor-core/utils/index-column-utils'
 import { confirmDialog } from '@/composables/useConfirm'
 import { captureValue, cloneValue, moveItem, removeItem, type ActionContext } from './editor-action-utils'

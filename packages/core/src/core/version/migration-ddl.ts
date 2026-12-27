@@ -23,6 +23,7 @@ import { resolveDialectOverride } from '../../utils/dialect-resolver'
 import { buildMysqlActiveExpression, resolveIndexLogicalDelete } from '../../utils/logical-delete'
 import { resolveIndexWhere } from '../../utils/index-where'
 import { fmtPrePostSql } from '../../utils/sql-generator/shared'
+import { DIALECT_SYNTAX } from '../../utils/sql-generator'
 import type {
   FieldDiff,
   IndexDiff,
@@ -33,20 +34,9 @@ import type {
 
 const DIALECTS: SqlDialect[] = ['mysql', 'postgresql', 'sqlite']
 
-/** Identifier quoting (per dialect) */
+/** Identifier quoting (per dialect; delegated to the dialect's SqlDialectSyntax implementation) */
 function quoteIdent(dialect: SqlDialect, name: string, commonConfig: CommonConfig | null): string {
-  if (dialect === 'mysql') {
-    return `\`${name}\``
-  }
-  else if (dialect === 'postgresql') {
-    const shouldQuote = commonConfig?.default_config?.postgresql?.quote_identifiers ?? true
-    return shouldQuote ? `"${name}"` : name
-  }
-  else if (dialect === 'sqlite') {
-    const shouldQuote = commonConfig?.default_config?.sqlite?.quote_identifiers ?? true
-    return shouldQuote ? `"${name}"` : name
-  }
-  return ''
+  return DIALECT_SYNTAX[dialect].quoteIdent(name, commonConfig)
 }
 
 /**
@@ -105,7 +95,7 @@ function getFieldDefinition(
       def += ` DEFAULT ${defaultValue}`
     } else {
       const shouldQuote = resolveQuoteDefault(field, commonConfig)
-      def += ` DEFAULT ${formatSqlDefault(defaultValue, shouldQuote)}`
+      def += ` DEFAULT ${formatSqlDefault(defaultValue, shouldQuote, DIALECT_SYNTAX[dialect])}`
     }
   }
 
@@ -118,7 +108,7 @@ function getFieldDefinition(
   }
 
   if (dialect === 'mysql' && field.comment) {
-    def += ` COMMENT '${field.comment.replace(/'/g, "''")}'`
+    def += ` COMMENT ${DIALECT_SYNTAX.mysql.stringLiteral(field.comment)}`
   }
   void tableName
   return def
@@ -136,7 +126,7 @@ function buildAddColumn(
   const lines: string[] = []
   lines.push(`ALTER TABLE ${qTable} ADD COLUMN ${getFieldDefinition(dialect, field, commonConfig, tableName)};`)
   if (dialect === 'postgresql' && field.comment) {
-    lines.push(`COMMENT ON COLUMN ${qTable}.${quoteIdent(dialect, field.field_name, commonConfig)} IS '${field.comment.replace(/'/g, "''")}';`)
+    lines.push(`COMMENT ON COLUMN ${qTable}.${quoteIdent(dialect, field.field_name, commonConfig)} IS ${DIALECT_SYNTAX[dialect].stringLiteral(field.comment)};`)
   }
   return lines.join('\n')
 }
@@ -198,7 +188,7 @@ function buildModifyColumn(
     }
     lines.push(`ALTER TABLE ${qTable} ALTER COLUMN ${qColumn} ${field.not_null ? 'SET NOT NULL' : 'DROP NOT NULL'};`)
     if (field.comment !== undefined) {
-      lines.push(`COMMENT ON COLUMN ${qTable}.${qColumn} IS '${String(field.comment ?? '').replace(/'/g, "''")}';`)
+      lines.push(`COMMENT ON COLUMN ${qTable}.${qColumn} IS ${DIALECT_SYNTAX[dialect].stringLiteral(String(field.comment ?? ''))};`)
     }
     return lines.join('\n')
   }

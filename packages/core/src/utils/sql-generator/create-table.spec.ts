@@ -558,3 +558,32 @@ describe('field comments containing newlines / special characters', () => {
     expect(sql).not.toContain(`-- COMMENT ON COLUMN "public"."users"."name"`)
   })
 })
+
+describe('identifiers containing the dialect quote character', () => {
+  it('MySQL escapes embedded backticks in table, field and index names', () => {
+    const table: Table = {
+      name: 'we`ird',
+      comment: '',
+      fields: [
+        { field_name: 'co`l', field_type: 'varchar', field_length: 10, primary_key: true },
+      ],
+      indexes: [{ type: 'index', name: 'idx`1', columns: [{ name: 'co`l' }] }],
+    }
+    const sql = generateTableMySQL(table, commonConfig)
+    expect(sql).toContain('CREATE TABLE `we``ird`')
+    expect(sql).toContain('`co``l` varchar(10)')
+    expect(sql).toContain('PRIMARY KEY (`co``l`)')
+    expect(sql).toContain('INDEX `idx``1` (`co``l`)')
+  })
+
+  it('PostgreSQL / SQLite escape embedded double quotes in field names', () => {
+    const table: Table = {
+      name: 'users',
+      comment: '',
+      fields: [{ field_name: 'co"l', field_type: 'varchar', field_length: 10 }],
+      indexes: [],
+    }
+    expect(generateTablePostgreSQL(table, 'public', commonConfig)).toContain('"co""l" varchar(10)')
+    expect(generateTableSQLite(table, commonConfig)).toContain('"co""l" varchar(10)')
+  })
+})

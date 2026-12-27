@@ -12,7 +12,7 @@ export interface ImportSqlDeps {
   showImportSqlModal: Ref<boolean>
   importSqlText: Ref<string>
   importSqlDialect: Ref<'auto' | SqlDialect>
-  /** Whether to try matching column types against the project's unified types; off by default */
+  /** Whether to try matching column types against the project's unified types; on by default */
   importSqlMatchUnifiedTypes: Ref<boolean>
   /** Per-column unified type overrides keyed by `${tableIndex}:${columnIndex}`; null means keep the raw SQL type */
   importSqlUnifiedTypeChoices: Record<string, string | null>
@@ -71,7 +71,7 @@ export function createImportSqlActions(deps: ImportSqlDeps) {
     importSqlParsedTables.value = []
     importSqlErrors.value = []
     importSqlDialect.value = 'auto'
-    importSqlMatchUnifiedTypes.value = false
+    importSqlMatchUnifiedTypes.value = true
     importSqlDetectedSchema.value = null
     clearUnifiedTypeChoices()
     importSqlTargetMode.value = targetSchemaIdx !== undefined ? 'existing' : 'new'

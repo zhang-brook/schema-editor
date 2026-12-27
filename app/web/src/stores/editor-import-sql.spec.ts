@@ -17,7 +17,7 @@ function setup(source: Schema[] = []) {
     showImportSqlModal: ref(true),
     importSqlText: ref(''),
     importSqlDialect: ref('auto'),
-    importSqlMatchUnifiedTypes: ref(false),
+    importSqlMatchUnifiedTypes: ref(true),
     importSqlUnifiedTypeChoices: reactive({}),
     importSqlParsedTables: ref([]),
     importSqlErrors: ref([]),
@@ -261,12 +261,12 @@ describe('SQL import command factory', () => {
   it('modal reset and schema detection remain transient and never issue commands', () => {
     const s = setup([{ schema: 'public', tables: [] }])
     s.importSqlTableNameEdits[0] = 'edited'
-    s.importSqlMatchUnifiedTypes.value = true
+    s.importSqlMatchUnifiedTypes.value = false
     s.importSqlUnifiedTypeChoices['0:0'] = 'Integer'
     s.openImportSqlModal(0)
     expect(s.importSqlTableNameEdits).toEqual({})
     expect(s.importSqlDialect.value).toBe('auto')
-    expect(s.importSqlMatchUnifiedTypes.value).toBe(false)
+    expect(s.importSqlMatchUnifiedTypes.value).toBe(true)
     expect(s.importSqlUnifiedTypeChoices).toEqual({})
     expect(s.importSqlTargetMode.value).toBe('existing')
     s.parse('CREATE TABLE public.x (id INT);')
@@ -298,9 +298,11 @@ describe('SQL import command factory', () => {
       ],
     }
 
-    it('is off by default and keeps raw SQL types', () => {
+    it('is checked by default and keeps raw SQL types only when unchecked', () => {
       const s = setup()
+      expect(s.importSqlMatchUnifiedTypes.value).toBe(true)
       s.commonConfig.value = projectConfig
+      s.importSqlMatchUnifiedTypes.value = false
       s.parse(sql)
       s.importSqlDialect.value = 'postgresql'
       s.confirmImportSql()

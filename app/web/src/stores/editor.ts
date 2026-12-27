@@ -143,7 +143,7 @@ export const useEditorStore = defineStore('editor', () => {
   const showImportSqlModal = ref(false)
   const importSqlText = ref('')
   const importSqlDialect = ref<'auto' | SqlDialect>('auto')
-  const importSqlMatchUnifiedTypes = ref(false)
+  const importSqlMatchUnifiedTypes = ref(true)
   const importSqlParsedTables = ref<ParsedTable[]>([])
   const importSqlErrors = ref<ParseMessage[]>([])
   const importSqlTargetMode = ref<'new' | 'existing'>('new')

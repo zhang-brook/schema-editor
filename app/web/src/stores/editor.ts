@@ -143,6 +143,7 @@ export const useEditorStore = defineStore('editor', () => {
   const showImportSqlModal = ref(false)
   const importSqlText = ref('')
   const importSqlDialect = ref<'auto' | SqlDialect>('auto')
+  const importSqlMatchUnifiedTypes = ref(false)
   const importSqlParsedTables = ref<ParsedTable[]>([])
   const importSqlErrors = ref<ParseMessage[]>([])
   const importSqlTargetMode = ref<'new' | 'existing'>('new')
@@ -151,6 +152,8 @@ export const useEditorStore = defineStore('editor', () => {
   const importSqlDetectedSchema = ref<string | null>(null)
   /** Table names edited by the user; the key is the index in parsedTables */
   const importSqlTableNameEdits = reactive<Record<number, string>>({})
+  /** Per-column unified type choices keyed by `${tableIndex}:${columnIndex}`; null means keep the raw SQL type */
+  const importSqlUnifiedTypeChoices = reactive<Record<string, string | null>>({})
 
   // ===== Computed =====
   const currentSchema = computed(() => {
@@ -1081,6 +1084,7 @@ export const useEditorStore = defineStore('editor', () => {
     showImportSqlModal,
     importSqlText,
     importSqlDialect,
+    importSqlMatchUnifiedTypes,
     importSqlParsedTables,
     importSqlErrors,
     importSqlTargetMode,
@@ -1088,6 +1092,7 @@ export const useEditorStore = defineStore('editor', () => {
     importSqlNewSchemaName,
     importSqlDetectedSchema,
     importSqlTableNameEdits,
+    importSqlUnifiedTypeChoices,
     commonConfig,
     schemas,
     selectedSchemaIdx,
@@ -1119,6 +1124,7 @@ export const useEditorStore = defineStore('editor', () => {
     showImportSqlModal,
     importSqlText,
     importSqlDialect,
+    importSqlMatchUnifiedTypes,
     importSqlParsedTables,
     importSqlErrors,
     importSqlTargetMode,
@@ -1126,6 +1132,7 @@ export const useEditorStore = defineStore('editor', () => {
     importSqlNewSchemaName,
     importSqlDetectedSchema,
     importSqlTableNameEdits,
+    importSqlUnifiedTypeChoices,
 
     // Computed
     currentSchema,

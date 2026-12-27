@@ -12,6 +12,10 @@ export interface ImportSqlDeps {
   showImportSqlModal: Ref<boolean>
   importSqlText: Ref<string>
   importSqlDialect: Ref<'auto' | SqlDialect>
+  /** Whether to try matching column types against the project's unified types; off by default */
+  importSqlMatchUnifiedTypes: Ref<boolean>
+  /** Per-column unified type overrides keyed by `${tableIndex}:${columnIndex}`; null means keep the raw SQL type */
+  importSqlUnifiedTypeChoices: Record<string, string | null>
   importSqlParsedTables: Ref<ParsedTable[]>
   importSqlErrors: Ref<ParseMessage[]>
   importSqlTargetMode: Ref<'new' | 'existing'>
@@ -34,6 +38,8 @@ export function createImportSqlActions(deps: ImportSqlDeps) {
     showImportSqlModal,
     importSqlText,
     importSqlDialect,
+    importSqlMatchUnifiedTypes,
+    importSqlUnifiedTypeChoices,
     importSqlParsedTables,
     importSqlErrors,
     importSqlTargetMode,
@@ -53,13 +59,21 @@ export function createImportSqlActions(deps: ImportSqlDeps) {
 
   // ===== Import SQL =====
 
+  function clearUnifiedTypeChoices() {
+    for (const key of Object.keys(importSqlUnifiedTypeChoices)) {
+      delete importSqlUnifiedTypeChoices[key]
+    }
+  }
+
   function openImportSqlModal(targetSchemaIdx?: number) {
     showImportSqlModal.value = true
     importSqlText.value = ''
     importSqlParsedTables.value = []
     importSqlErrors.value = []
     importSqlDialect.value = 'auto'
+    importSqlMatchUnifiedTypes.value = false
     importSqlDetectedSchema.value = null
+    clearUnifiedTypeChoices()
     importSqlTargetMode.value = targetSchemaIdx !== undefined ? 'existing' : 'new'
     importSqlTargetSchemaIdx.value = targetSchemaIdx ?? -1
     importSqlNewSchemaName.value = 'imported'
@@ -70,6 +84,8 @@ export function createImportSqlActions(deps: ImportSqlDeps) {
   }
 
   function parseImportSql() {
+    // Parsed tables are rebuilt on every parse, so per-column type choices computed against the old parse no longer apply.
+    clearUnifiedTypeChoices()
     const text = importSqlText.value.trim()
     if (!text) {
       importSqlParsedTables.value = []
@@ -125,10 +141,13 @@ export function createImportSqlActions(deps: ImportSqlDeps) {
 
   function confirmImportSql() {
     const dialect: SqlDialect = importSqlDialect.value === 'auto' ? 'mysql' : importSqlDialect.value
-    const unifiedTypes = commonConfig.value?.unified_types ?? DEFAULT_UNIFIED_TYPES
+    // An empty unified type list makes the type mapper fall back to the raw SQL type, so opting out keeps field_type as-is.
+    const unifiedTypes = importSqlMatchUnifiedTypes.value
+      ? (commonConfig.value?.unified_types ?? DEFAULT_UNIFIED_TYPES)
+      : []
 
     // Read renames using the original parse indexes before filtering out invalid tables, so leading empty tables cannot shift edit indexes.
-    const tables = buildImportedTables(importSqlParsedTables.value, importSqlTableNameEdits, dialect, unifiedTypes)
+    const tables = buildImportedTables(importSqlParsedTables.value, importSqlTableNameEdits, dialect, unifiedTypes, importSqlUnifiedTypeChoices)
 
     if (tables.length === 0) {
       showToast(t('importSqlModal.noValidTables'))

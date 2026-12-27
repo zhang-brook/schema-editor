@@ -4,6 +4,9 @@ import { useEditorStore } from '@/stores/editor'
 import AppSelect from '@/components/ui/AppSelect.vue'
 import { useEscClose } from '@/composables/useEscClose'
 import { useEnterConfirm } from '@/composables/useEnterConfirm'
+import { getUnifiedTypeCandidates, type ParsedColumn } from 'schema-editor-core/utils/sql-parser'
+import { DEFAULT_UNIFIED_TYPES } from 'schema-editor-core/utils/unified-types'
+import type { SqlDialect } from 'schema-editor-core/utils/sql-generator/shared'
 
 const store = useEditorStore()
 
@@ -80,7 +83,7 @@ const dialectOptions = [
 ]
 
 // Format column type for display
-function formatColType(col: import('schema-editor-core/utils/sql-parser').ParsedColumn): string {
+function formatColType(col: ParsedColumn): string {
   let display = col.rawType
   if (col.length != null) {
     display += `(${col.length}`
@@ -96,6 +99,37 @@ function formatColType(col: import('schema-editor-core/utils/sql-parser').Parsed
   if (col.unique) flags.push('UQ')
   if (flags.length > 0) display += ' ' + flags.join(' ')
   return display
+}
+
+// ===== Unified type matching (optional) =====
+const RAW_TYPE_SENTINEL = ''
+const effectiveImportDialect = computed<SqlDialect>(() => store.importSqlDialect === 'auto' ? 'mysql' : store.importSqlDialect)
+const importUnifiedTypes = computed(() => store.commonConfig?.unified_types ?? DEFAULT_UNIFIED_TYPES)
+
+function unifiedTypeCandidates(col: ParsedColumn) {
+  if (!store.importSqlMatchUnifiedTypes) return []
+  return getUnifiedTypeCandidates(col, effectiveImportDialect.value, importUnifiedTypes.value)
+}
+
+function unifiedTypeChoiceKey(ti: number, ci: number): string {
+  return `${ti}:${ci}`
+}
+
+/** Effective select value: explicit choice if still valid, otherwise the closest automatic match */
+function currentUnifiedTypeChoice(ti: number, ci: number, candidates: { name: string }[]): string {
+  const stored = store.importSqlUnifiedTypeChoices[unifiedTypeChoiceKey(ti, ci)]
+  if (stored === null) return RAW_TYPE_SENTINEL
+  if (stored !== undefined && candidates.some(candidate => candidate.name === stored)) return stored
+  return candidates[0]?.name ?? RAW_TYPE_SENTINEL
+}
+
+function onUnifiedTypeChoiceChange(ti: number, ci: number, value: string) {
+  const key = unifiedTypeChoiceKey(ti, ci)
+  if (value === RAW_TYPE_SENTINEL) {
+    store.importSqlUnifiedTypeChoices[key] = null
+  } else {
+    store.importSqlUnifiedTypeChoices[key] = value
+  }
 }
 
 function formatConstraintType(type: string): string {
@@ -171,6 +205,15 @@ useEnterConfirm(computed(() => store.showImportSqlModal), () => {
             {{ opt.label === 'auto' ? $t('importSqlModal.autoDetect') : opt.label }}
           </label>
         </div>
+      </div>
+
+      <!-- Optional unified type matching -->
+      <div class="form-group">
+        <label class="checkbox-label match-unified-row">
+          <input type="checkbox" class="checkbox" v-model="store.importSqlMatchUnifiedTypes" />
+          <span>{{ $t('importSqlModal.matchUnifiedTypes') }}</span>
+        </label>
+        <div class="field-hint">{{ $t('importSqlModal.matchUnifiedTypesHint') }}</div>
       </div>
 
       <!-- SQL input area -->
@@ -256,7 +299,22 @@ useEnterConfirm(computed(() => store.showImportSqlModal), () => {
                 <tbody>
                   <tr v-for="(col, ci) in table.columns" :key="ci">
                     <td class="col-name">{{ col.name }}</td>
-                    <td class="col-type">{{ formatColType(col) }}</td>
+                    <td class="col-type">
+                      <template v-if="unifiedTypeCandidates(col).length > 0">
+                        <select
+                          class="unified-type-select"
+                          :value="currentUnifiedTypeChoice(ti, ci, unifiedTypeCandidates(col))"
+                          @change="onUnifiedTypeChoiceChange(ti, ci, ($event.target as HTMLSelectElement).value)"
+                        >
+                          <option v-for="ut in unifiedTypeCandidates(col)" :key="ut.name" :value="ut.name" :title="ut.description">
+                            {{ ut.name }}
+                          </option>
+                          <option :value="RAW_TYPE_SENTINEL">{{ $t('importSqlModal.keepRawType', { type: formatColType(col) }) }}</option>
+                        </select>
+                        <span class="col-type-raw">{{ formatColType(col) }}</span>
+                      </template>
+                      <template v-else>{{ formatColType(col) }}</template>
+                    </td>
                     <td class="col-default">{{ col.defaultValue || '-' }}</td>
                     <td class="col-comment">{{ col.comment || '-' }}</td>
                   </tr>
@@ -349,6 +407,17 @@ useEnterConfirm(computed(() => store.showImportSqlModal), () => {
 
 .form-group {
   margin-bottom: 12px;
+}
+
+.match-unified-row {
+  font-size: 12px;
+  color: var(--fg);
+}
+
+.field-hint {
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--fg-subtle);
 }
 
 /* Dialect selector */
@@ -584,6 +653,24 @@ useEnterConfirm(computed(() => store.showImportSqlModal), () => {
   font-family: 'Consolas', 'Monaco', monospace;
   font-size: 10px;
   color: var(--fg-muted);
+}
+
+.unified-type-select {
+  max-width: 150px;
+  font-family: inherit;
+  font-size: 10px;
+  padding: 1px 2px;
+  color: var(--fg);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.col-type-raw {
+  display: block;
+  margin-top: 1px;
+  font-size: 10px;
+  color: var(--fg-subtle);
 }
 
 .col-default {

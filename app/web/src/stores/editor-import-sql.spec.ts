@@ -17,6 +17,8 @@ function setup(source: Schema[] = []) {
     showImportSqlModal: ref(true),
     importSqlText: ref(''),
     importSqlDialect: ref('auto'),
+    importSqlMatchUnifiedTypes: ref(false),
+    importSqlUnifiedTypeChoices: reactive({}),
     importSqlParsedTables: ref([]),
     importSqlErrors: ref([]),
     importSqlTargetMode: ref('new'),
@@ -259,9 +261,13 @@ describe('SQL import command factory', () => {
   it('modal reset and schema detection remain transient and never issue commands', () => {
     const s = setup([{ schema: 'public', tables: [] }])
     s.importSqlTableNameEdits[0] = 'edited'
+    s.importSqlMatchUnifiedTypes.value = true
+    s.importSqlUnifiedTypeChoices['0:0'] = 'Integer'
     s.openImportSqlModal(0)
     expect(s.importSqlTableNameEdits).toEqual({})
     expect(s.importSqlDialect.value).toBe('auto')
+    expect(s.importSqlMatchUnifiedTypes.value).toBe(false)
+    expect(s.importSqlUnifiedTypeChoices).toEqual({})
     expect(s.importSqlTargetMode.value).toBe('existing')
     s.parse('CREATE TABLE public.x (id INT);')
     expect(s.importSqlDetectedSchema.value).toBe('public')
@@ -274,5 +280,64 @@ describe('SQL import command factory', () => {
     expect(s.importSqlErrors.value).toEqual([])
     expect(s.importSqlDetectedSchema.value).toBeNull()
     expect(s.executeCommand).not.toHaveBeenCalled()
+  })
+
+  describe('optional unified type matching', () => {
+    const sql = `CREATE TABLE "public"."events" ("id" bigint NOT NULL, "name" varchar(40) DEFAULT 'guest', "created_at" timestamp(3) with time zone);`
+    const projectConfig = {
+      default_config: {
+        table_ddl_mode: 'create' as const,
+        mysql: { database: {}, table: { mysql_engine: 'InnoDB', mysql_charset: 'utf8mb4', mysql_collation: 'utf8mb4_general_ci' } },
+        postgresql: { quote_identifiers: true },
+      },
+      common_used_fields: {},
+      unified_types: [
+        { name: 'Timestamp', quote_default: true, postgresql: { type: 'TIMESTAMPTZ' }, mysql: { type: 'TIMESTAMP' }, sqlite: { type: 'TEXT' } },
+        { name: 'Timestamp3', quote_default: true, postgresql: { type: 'TIMESTAMPTZ', length: 3 }, mysql: { type: 'TIMESTAMP', length: 3 }, sqlite: { type: 'TEXT' } },
+        { name: 'CustomVarchar', quote_default: true, postgresql: { type: 'VARCHAR' }, mysql: { type: 'VARCHAR' }, sqlite: { type: 'TEXT' } },
+      ],
+    }
+
+    it('is off by default and keeps raw SQL types', () => {
+      const s = setup()
+      s.commonConfig.value = projectConfig
+      s.parse(sql)
+      s.importSqlDialect.value = 'postgresql'
+      s.confirmImportSql()
+      const fields = s.schemas[0]!.tables[0]!.fields
+      expect(fields.map(field => field.unified_type)).toEqual([undefined, undefined, undefined])
+      expect(fields.map(field => field.field_type)).toEqual(['BIGINT', 'VARCHAR', 'TIMESTAMP WITH TIME ZONE'])
+      expect(fields.map(field => field.field_length)).toEqual([undefined, 40, 3])
+    })
+
+    it('matches project-defined unified types, defaults to the closest candidate, and honors per-column switches or opt-out', () => {
+      const s = setup()
+      s.commonConfig.value = projectConfig
+      s.parse(sql)
+      s.importSqlDialect.value = 'postgresql'
+      s.importSqlMatchUnifiedTypes.value = true
+      s.confirmImportSql()
+      const autoFields = s.schemas[0]!.tables[0]!.fields
+      expect(autoFields[0]!.unified_type).toBeUndefined()
+      expect(autoFields[1]).toMatchObject({ unified_type: 'CustomVarchar', field_length: 40 })
+      expect(autoFields[2]).toMatchObject({ unified_type: 'Timestamp3' })
+
+      s.manager.undo()
+      s.importSqlUnifiedTypeChoices['0:1'] = null
+      s.importSqlUnifiedTypeChoices['0:2'] = 'Timestamp'
+      s.confirmImportSql()
+      const fields = s.schemas[0]!.tables[0]!.fields
+      expect(fields[1]).toMatchObject({ field_type: 'VARCHAR', field_length: 40, default: 'guest', quote_default: true })
+      expect(fields[1]!.unified_type).toBeUndefined()
+      expect(fields[2]).toMatchObject({ unified_type: 'Timestamp', field_length: 3 })
+    })
+
+    it('clears per-column choices whenever the SQL is re-parsed', () => {
+      const s = setup()
+      s.parse(sql)
+      s.importSqlUnifiedTypeChoices['0:2'] = null
+      s.parse('CREATE TABLE x (id INT);')
+      expect(s.importSqlUnifiedTypeChoices).toEqual({})
+    })
   })
 })

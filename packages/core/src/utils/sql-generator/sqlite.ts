@@ -3,6 +3,7 @@ import { getTableColumnNames, resolveInitialDataInsertMode, renderCommentBeforeF
 import { splitColumnForSql } from '../index-column-utils'
 import { resolveDialectOverride } from '../dialect-resolver'
 import { resolveIndexWhere } from '../index-where'
+import type { SqlDialectSyntax } from './syntax'
 
 /*
   SQL generator (SQLite dialect)
@@ -21,6 +22,13 @@ import { resolveIndexWhere } from '../index-where'
 function quoteIdent(name: string, commonConfig: CommonConfig | null): string {
   const shouldQuote = commonConfig?.default_config?.sqlite?.quote_identifiers ?? true
   return shouldQuote ? `"${name}"` : name
+}
+
+/** SQLite implementation of the dialect syntax primitives */
+export const sqliteSyntax: SqlDialectSyntax = {
+  quoteIdent,
+  stringLiteral: (text) => `'${text.replace(/'/g, "''")}'`,
+  resolveIndexName: (index, tableName) => resolveIndexName(index, 'sqlite', tableName),
 }
 
 /** Build the index column list (including sort direction) */

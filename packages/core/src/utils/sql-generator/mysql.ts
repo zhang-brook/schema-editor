@@ -3,6 +3,7 @@ import { getTableColumnNames, getPrimaryKeyColumnNames, resolveInitialDataInsert
 import { splitColumnForSql } from '../index-column-utils'
 import { resolveDialectOverride } from '../dialect-resolver'
 import { buildMysqlActiveExpression, resolveIndexLogicalDelete } from '../logical-delete'
+import type { SqlDialectSyntax } from './syntax'
 
 /*
   SQL generator
@@ -24,6 +25,13 @@ function escapeMySqlStringLiteral(text: string): string {
     .replace(/'/g, "''")
     .replace(/\r/g, '\\r')
     .replace(/\n/g, '\\n')
+}
+
+/** MySQL implementation of the dialect syntax primitives */
+export const mysqlSyntax: SqlDialectSyntax = {
+  quoteIdent: (name) => `\`${name}\``,
+  stringLiteral: (text) => `'${escapeMySqlStringLiteral(text)}'`,
+  resolveIndexName: (index, tableName) => resolveIndexName(index, 'mysql', tableName),
 }
 
 // ===== Table field definitions =====

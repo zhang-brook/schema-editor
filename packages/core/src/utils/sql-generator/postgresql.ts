@@ -3,6 +3,7 @@ import { getTableColumnNames, getPrimaryKeyColumnNames, resolveInitialDataInsert
 import { splitColumnForSql } from '../index-column-utils'
 import { resolveDialectOverride } from '../dialect-resolver'
 import { resolveIndexWhere } from '../index-where'
+import type { SqlDialectSyntax } from './syntax'
 
 /*
   SQL generator
@@ -28,6 +29,13 @@ function quoteIdent(name: string, commonConfig: CommonConfig | null): string {
  */
 function formatPgStringLiteral(text: string): string {
   return `'${text.replace(/'/g, "''")}'`
+}
+
+/** PostgreSQL implementation of the dialect syntax primitives */
+export const postgresqlSyntax: SqlDialectSyntax = {
+  quoteIdent,
+  stringLiteral: formatPgStringLiteral,
+  resolveIndexName: (index, tableName) => resolveIndexName(index, 'postgresql', tableName),
 }
 
 /** Prefix every line with `--`: commenting only the first line of a multi-line statement leaves the rest executable */

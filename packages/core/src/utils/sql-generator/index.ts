@@ -12,6 +12,10 @@ import type { SqlDialect } from './shared'
 import { generateSchemaMySQL, generateInitialDataAllMySQL } from './mysql'
 import { generateSchemaPostgreSQL, generateInitialDataAllPostgreSQL } from './postgresql'
 import { generateSchemaSQLite, generateInitialDataAllSQLite } from './sqlite'
+import type { SqlDialectSyntax } from './syntax'
+import { mysqlSyntax } from './mysql'
+import { postgresqlSyntax } from './postgresql'
+import { sqliteSyntax } from './sqlite'
 
 /** Set of "whole-schema" generator functions for a single dialect */
 export interface DialectGenerators {
@@ -39,4 +43,11 @@ export const DIALECT_GENERATORS: Record<SqlDialect, DialectGenerators> = {
     schema: generateSchemaSQLite,
     initialData: generateInitialDataAllSQLite,
   },
+}
+
+/** Dialect → dialect-specific output primitives (same registration pattern as DIALECT_GENERATORS) */
+export const DIALECT_SYNTAX: Record<SqlDialect, SqlDialectSyntax> = {
+  mysql: mysqlSyntax,
+  postgresql: postgresqlSyntax,
+  sqlite: sqliteSyntax,
 }

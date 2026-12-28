@@ -1,6 +1,8 @@
 ﻿<script setup lang="ts">
+import { onMounted } from 'vue'
 import { useEditorStore } from '@/stores/editor'
 import { useDropFolder } from '@/composables/useDropFolder'
+import { useDesktopUpdate } from '@/composables/useDesktopUpdate'
 import EditorToolbar from '@/components/EditorToolbar.vue'
 import OpenFolderArt from '@/components/icon/OpenFolderArt.vue'
 import ProjectSettingsPanel from '@/components/settings/SettingsPanel.vue'
@@ -9,14 +11,22 @@ import ImportSqlModal from '@/components/modal/ImportSqlModal.vue'
 import OpenGitRepoModal from '@/components/modal/OpenGitRepoModal.vue'
 import CommitDialog from '@/components/modal/CommitDialog.vue'
 import ConfirmModal from '@/components/modal/ConfirmModal.vue'
+import UpdateDialog from '@/components/modal/UpdateDialog.vue'
+import UpdateNotice from '@/components/common/UpdateNotice.vue'
 import UpgradingOverlay from '@/components/UpgradingOverlay.vue'
 import { useConfirmState, resolveConfirm } from '@/composables/useConfirm'
 import { useWindowChrome } from '@/composables/useWindowChrome'
 
 const store = useEditorStore()
 const { dragOver, onDragOver, onDragEnter, onDragLeave, onDrop } = useDropFolder()
+const { checkSilently } = useDesktopUpdate()
 
 useWindowChrome()
+
+// Silent startup check: a new version only shows the corner notice, never a modal
+onMounted(() => {
+  void checkSilently()
+})
 
 // Global confirm dialog: binds the useConfirm queue, driven by confirmDialog()/alertDialog()
 const confirmState = useConfirmState()
@@ -73,6 +83,10 @@ const confirmState = useConfirmState()
 
     <!-- Global loading overlay -->
     <UpgradingOverlay v-if="store.overlayVisible" :text="store.overlayText" />
+
+    <!-- Online update dialog and corner notice (desktop shell only) -->
+    <UpdateDialog />
+    <UpdateNotice />
 
     <!-- Toast notifications -->
     <div class="toast" :class="{ show: store.toastVisible }">{{ store.toastMsg }}</div>

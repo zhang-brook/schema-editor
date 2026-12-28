@@ -18,6 +18,7 @@ import AboutModal from '@/components/modal/AboutModal.vue'
 import { APP_NAME, GITHUB_REPO_URL, GITHUB_ISSUE_URL, changelogUrl } from '@/utils/constants'
 import { APP_VERSION } from '@/utils/build-info'
 import { folderLabel, useRecentFolders } from '@/composables/useRecentFolders'
+import { useDesktopUpdate } from '@/composables/useDesktopUpdate'
 
 /** Brand block (hidden under native window chrome) and the File / Edit / Help menus in the top bar */
 defineProps<{
@@ -33,6 +34,7 @@ const {
   open: openRecentFolder,
   remove: removeRecentFolder,
 } = useRecentFolders()
+const { supported: updateSupported, check: checkForUpdates } = useDesktopUpdate()
 
 const isMac = /mac|iphone|ipad|ipod/i.test(navigator.platform || navigator.userAgent || '')
 const showAboutModal = ref(false)
@@ -179,6 +181,13 @@ function onFileMenuOpen(open: boolean) {
               <a :href="changelogUrl(APP_VERSION)" target="_blank" rel="noopener noreferrer">{{ $t('toolbar.changelog') }}</a>
             </DropdownMenuItem>
             <DropdownMenuSeparator class="menu-separator" />
+            <DropdownMenuItem
+              v-if="updateSupported"
+              class="menu-dropdown-item"
+              @select="checkForUpdates()"
+            >
+              {{ $t('update.check') }}
+            </DropdownMenuItem>
             <DropdownMenuItem class="menu-dropdown-item" @select="showAboutModal = true">
               {{ $t('toolbar.about') }}
             </DropdownMenuItem>

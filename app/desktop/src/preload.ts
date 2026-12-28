@@ -4,12 +4,12 @@ import {
   DESKTOP_TITLE_BAR_ARG,
   type DesktopBridge,
   type DesktopTitleBarMode,
-  type DesktopUpdateStatus,
   type DesktopWatchEvent,
+  type UpdateSnapshot,
 } from 'schema-editor-bridge'
 
 let watchHandler: ((event: DesktopWatchEvent) => void) | null = null
-let updateHandler: ((status: DesktopUpdateStatus) => void) | null = null
+let updateHandler: ((status: UpdateSnapshot) => void) | null = null
 
 const titleBarArg = process.argv.find(arg => arg.startsWith(DESKTOP_TITLE_BAR_ARG))
 const titleBarMode: DesktopTitleBarMode =
@@ -19,7 +19,7 @@ ipcRenderer.on(DESKTOP_CHANNELS.watchEvent, (_event, payload: DesktopWatchEvent)
   watchHandler?.(payload)
 })
 
-ipcRenderer.on(DESKTOP_CHANNELS.updateStatus, (_event, payload: DesktopUpdateStatus) => {
+ipcRenderer.on(DESKTOP_CHANNELS.updateStatus, (_event, payload: UpdateSnapshot) => {
   updateHandler?.(payload)
 })
 
@@ -42,7 +42,10 @@ const bridge: DesktopBridge = {
     watchHandler = handler
   },
   getUpdateStatus: () => ipcRenderer.invoke(DESKTOP_CHANNELS.getUpdateStatus),
-  checkUpdate: () => ipcRenderer.invoke(DESKTOP_CHANNELS.checkUpdate),
+  checkUpdate: (allowPrerelease, channel, force) =>
+    ipcRenderer.invoke(DESKTOP_CHANNELS.checkUpdate, allowPrerelease, channel, force),
+  downloadUpdate: source => ipcRenderer.invoke(DESKTOP_CHANNELS.downloadUpdate, source),
+  cancelUpdate: () => ipcRenderer.invoke(DESKTOP_CHANNELS.cancelUpdate),
   installUpdate: () => ipcRenderer.invoke(DESKTOP_CHANNELS.installUpdate),
   setUpdateHandler: handler => {
     updateHandler = handler

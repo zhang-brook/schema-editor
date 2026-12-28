@@ -12,8 +12,32 @@ import { BrowserWorkspaceWriter } from 'schema-editor-core/core/workspace/browse
 
 const ROOT = '/proj'
 
+function unsupportedUpdateSnapshot() {
+  return {
+    status: 'unsupported' as const,
+    currentVersion: '0.0.0',
+    version: null,
+    stableVersion: null,
+    prereleaseVersion: null,
+    releaseNotes: null,
+    releaseDate: null,
+    progress: null,
+    transferred: null,
+    total: null,
+    bytesPerSecond: null,
+    error: null,
+    reason: 'development' as const,
+    manualDownloadUrl: 'https://github.com/zhang-brook/schema-editor/releases',
+    metadataSource: null,
+    metadataUrl: null,
+    downloadUrl: null,
+  }
+}
+
 function memoryBridge(files: Record<string, string> = {}) {
-  const fileMap = new Map(Object.entries(files).map(([path, content]) => [`${ROOT}/${path}`, content]))
+  const fileMap = new Map(
+    Object.entries(files).map(([path, content]) => [`${ROOT}/${path}`, content]),
+  )
   const directories = new Set([ROOT])
   for (const path of fileMap.keys()) {
     const parts = path.split('/')
@@ -82,7 +106,7 @@ function memoryBridge(files: Record<string, string> = {}) {
         return ok(null)
       }
       if (!directories.has(path)) return fail('ENOENT')
-      const descendants = [...fileMap.keys()].filter(child => child.startsWith(`${path}/`))
+      const descendants = [...fileMap.keys()].filter((child) => child.startsWith(`${path}/`))
       if (descendants.length > 0) {
         if (!recursive) return fail('ENOTEMPTY')
         for (const child of descendants) fileMap.delete(child)
@@ -103,11 +127,13 @@ function memoryBridge(files: Record<string, string> = {}) {
     },
     // The update channel is unrelated to this test group; report unsupported as if running unpackaged
     async getUpdateStatus() {
-      return { state: 'unsupported', currentVersion: '0.0.0' }
+      return unsupportedUpdateSnapshot()
     },
     async checkUpdate() {
-      return { state: 'unsupported', currentVersion: '0.0.0' }
+      return unsupportedUpdateSnapshot()
     },
+    async downloadUpdate() {},
+    async cancelUpdate() {},
     async installUpdate() {},
     setUpdateHandler() {},
     async getTitleBarModePreference() {
@@ -130,16 +156,27 @@ function memoryBridge(files: Record<string, string> = {}) {
 
 describe('DesktopDirectoryHandle / DesktopFileHandle', () => {
   it('drives BrowserWorkspaceWriter through read, list, write and remove with browser handle semantics', async () => {
-    const disk = memoryBridge({ 'common.json': '{}', 'current/a.txt': 'a', 'current/public/schema.json': '{}' })
+    const disk = memoryBridge({
+      'common.json': '{}',
+      'current/a.txt': 'a',
+      'current/public/schema.json': '{}',
+    })
     const root = new DesktopDirectoryHandle(disk.bridge, ROOT)
     const writer = new BrowserWorkspaceWriter(root as unknown as FileSystemDirectoryHandle)
 
     const loaded = await writer.load(['common.json', 'missing.json'])
     expect(loaded.get('common.json')).toBe('{}')
-    expect((await writer.listFiles('current')).sort()).toEqual(['current/a.txt', 'current/public/schema.json'])
+    expect((await writer.listFiles('current')).sort()).toEqual([
+      'current/a.txt',
+      'current/public/schema.json',
+    ])
 
-    await writer.save([{ path: 'current/schemas/public/users/table.json', content: '{"name":"users"}' }])
-    expect(disk.files.get(`${ROOT}/current/schemas/public/users/table.json`)).toBe('{"name":"users"}')
+    await writer.save([
+      { path: 'current/schemas/public/users/table.json', content: '{"name":"users"}' },
+    ])
+    expect(disk.files.get(`${ROOT}/current/schemas/public/users/table.json`)).toBe(
+      '{"name":"users"}',
+    )
 
     await writer.save([{ path: 'current/schemas/public/users/table.json', content: null }])
     expect(disk.files.has(`${ROOT}/current/schemas/public/users/table.json`)).toBe(false)
@@ -151,10 +188,19 @@ describe('DesktopDirectoryHandle / DesktopFileHandle', () => {
   it('throws NotFoundError for missing paths and TypeMismatchError for kind mismatches', async () => {
     const disk = memoryBridge({ 'file.json': '{}' })
     const root = new DesktopDirectoryHandle(disk.bridge, ROOT)
-    await expect(root.getFileHandle('missing.json', { create: false })).rejects.toMatchObject({ name: 'NotFoundError' })
-    await expect(root.getDirectoryHandle('missing', { create: false })).rejects.toMatchObject({ name: 'NotFoundError' })
-    await expect(root.getDirectoryHandle('file.json', { create: false })).rejects.toMatchObject({ name: 'TypeMismatchError' })
-    await expect(root.getFileHandle('file.json')).resolves.toMatchObject({ kind: 'file', name: 'file.json' })
+    await expect(root.getFileHandle('missing.json', { create: false })).rejects.toMatchObject({
+      name: 'NotFoundError',
+    })
+    await expect(root.getDirectoryHandle('missing', { create: false })).rejects.toMatchObject({
+      name: 'NotFoundError',
+    })
+    await expect(root.getDirectoryHandle('file.json', { create: false })).rejects.toMatchObject({
+      name: 'TypeMismatchError',
+    })
+    await expect(root.getFileHandle('file.json')).resolves.toMatchObject({
+      kind: 'file',
+      name: 'file.json',
+    })
   })
 
   it('create immediately produces empty files and directories', async () => {
@@ -206,7 +252,13 @@ describe('DesktopFileSystemObserver', () => {
 
     disk.emit({ id: 1, relativePath: 'current/schemas/public/users/table.json' })
     expect(records).toHaveLength(1)
-    expect(records[0]![0]!.relativePathComponents).toEqual(['current', 'schemas', 'public', 'users', 'table.json'])
+    expect(records[0]![0]!.relativePathComponents).toEqual([
+      'current',
+      'schemas',
+      'public',
+      'users',
+      'table.json',
+    ])
 
     disk.emit({ id: 2, relativePath: 'other.json' })
     expect(records).toHaveLength(1)

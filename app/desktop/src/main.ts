@@ -1,12 +1,17 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, shell } from 'electron'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
-import { autoUpdater } from 'electron-updater'
-import { DESKTOP_CHANNELS, DESKTOP_TITLE_BAR_ARG, type DesktopUpdateStatus } from 'schema-editor-bridge'
+import {
+  DESKTOP_CHANNELS,
+  DESKTOP_TITLE_BAR_ARG,
+  type UpdateChannel,
+  type UpdateDownloadSource,
+  type UpdateSnapshot,
+} from 'schema-editor-bridge'
 import { createFsService } from './fs-service'
 import { createRecentFolders, type RecentFolders } from './recent-folders'
 import { createUiPreferences, type UiPreferencesStore } from './ui-preferences'
-import { createUpdater } from './updater'
+import { createDesktopUpdateService } from './updater'
 import {
   defaultOverlay,
   frameOptions,
@@ -24,31 +29,16 @@ const WINDOW_ICON = path.join(__dirname, '../build/icon.png')
 
 const fsService = createFsService()
 
-autoUpdater.autoInstallOnAppQuit = false
-
-/** Push update status to all windows that have not been destroyed */
-function publishUpdateStatus(status: DesktopUpdateStatus): void {
+/** Push update snapshot to all windows that have not been destroyed */
+function publishUpdateStatus(status: UpdateSnapshot): void {
   for (const window of BrowserWindow.getAllWindows()) {
     if (!window.isDestroyed()) window.webContents.send(DESKTOP_CHANNELS.updateStatus, status)
   }
 }
 
-const updater = createUpdater(
-  {
-    // A portable exe cannot overwrite itself; macOS rejects unsigned updates, so enable after signing
-    updateSupported:
-      app.isPackaged && !process.env.PORTABLE_EXECUTABLE_DIR && process.platform !== 'darwin',
-    currentVersion: app.getVersion(),
-    checkForUpdates: () => autoUpdater.checkForUpdates(),
-    quitAndInstall: () => autoUpdater.quitAndInstall(),
-    onUpdateAvailable: listener => autoUpdater.on('update-available', info => listener(info.version)),
-    onUpdateNotAvailable: listener => autoUpdater.on('update-not-available', () => listener()),
-    onDownloadProgress: listener => autoUpdater.on('download-progress', info => listener(info.percent)),
-    onDownloaded: listener => autoUpdater.on('update-downloaded', info => listener(info.version)),
-    onError: listener => autoUpdater.on('error', error => listener(error)),
-  },
-  publishUpdateStatus,
-)
+// Windows installers and the Linux AppImage take part in online updates; a
+// portable exe cannot overwrite itself and macOS needs signed builds first.
+const updateService = createDesktopUpdateService(publishUpdateStatus)
 
 async function isDirectory(target: string): Promise<boolean> {
   try {
@@ -96,9 +86,22 @@ function registerIpcHandlers(recentFolders: RecentFolders, uiPreferences: UiPref
   )
   ipcMain.handle(DESKTOP_CHANNELS.watchStop, (_event, id: number) => fsService.watchStop(id))
 
-  ipcMain.handle(DESKTOP_CHANNELS.getUpdateStatus, () => updater.status())
-  ipcMain.handle(DESKTOP_CHANNELS.checkUpdate, () => updater.check())
-  ipcMain.handle(DESKTOP_CHANNELS.installUpdate, () => updater.install())
+  ipcMain.handle(DESKTOP_CHANNELS.getUpdateStatus, () => updateService.getState())
+  ipcMain.handle(
+    DESKTOP_CHANNELS.checkUpdate,
+    (_event, allowPrerelease: unknown, channel: unknown, force: unknown) => {
+      const selected: UpdateChannel | undefined =
+        channel === 'stable' || channel === 'alpha' ? channel : undefined
+      return updateService.check(allowPrerelease === true, selected, force === true)
+    },
+  )
+  ipcMain.handle(DESKTOP_CHANNELS.downloadUpdate, (_event, source: unknown) => {
+    const selected: UpdateDownloadSource =
+      source === 'github' || source === 'mirror' ? source : 'auto'
+    return updateService.download(selected)
+  })
+  ipcMain.handle(DESKTOP_CHANNELS.cancelUpdate, () => updateService.cancel())
+  ipcMain.handle(DESKTOP_CHANNELS.installUpdate, () => updateService.install())
 
   ipcMain.handle(DESKTOP_CHANNELS.getTitleBarModePreference, async () => {
     return (await uiPreferences.load()).titleBarMode
@@ -176,7 +179,7 @@ async function createWindow(): Promise<void> {
   })
   // Allow page unload when an update is ready to quit and install, so the unsaved prompt cannot block restart
   window.webContents.on('will-prevent-unload', event => {
-    if (updater.isInstalling()) event.preventDefault()
+    if (updateService.isInstalling()) event.preventDefault()
   })
 
   if (app.isPackaged) {

@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { APP_VERSION, BUILD_TIME, COMMIT_ID } from '@/utils/build-info'
 import { APP_NAME, GITHUB_REPO_URL, changelogUrl } from '@/utils/constants'
-import { updateStatusLabel, useDesktopUpdate } from '@/composables/useDesktopUpdate'
+import { useDesktopUpdate } from '@/composables/useDesktopUpdate'
 import { useEscClose } from '@/composables/useEscClose'
 import { useEnterConfirm } from '@/composables/useEnterConfirm'
 import logoUrl from '@/assets/logo.svg'
@@ -16,15 +16,10 @@ const emit = defineEmits<{
   close: []
 }>()
 
-const { locale, t } = useI18n()
+const { locale } = useI18n()
 
-// Online update is only available in the packaged desktop app
-const { status, supported, checkUpdate, installUpdate } = useDesktopUpdate()
-const isChecking = computed(() => status.value?.state === 'checking')
-const isReady = computed(() => status.value?.state === 'ready')
-const updateText = computed(() =>
-  updateStatusLabel(status.value, (key, params) => (params ? t(key, params) : t(key))),
-)
+// Online update is only available in the packaged desktop app; the entry opens the update dialog
+const { supported, check } = useDesktopUpdate()
 
 // ESC/ENTER closes the modal
 const closeBtn = ref<HTMLButtonElement | null>(null)
@@ -139,15 +134,9 @@ const bracket = computed(() => (locale.value.startsWith('zh') ? ['（', '）'] :
       </div>
 
       <div v-if="supported" class="about-update">
-        <span v-if="updateText" class="about-update-text">{{ updateText }}</span>
-        <div class="about-update-actions">
-          <button class="btn btn-ghost btn-sm" :disabled="isChecking" @click="checkUpdate">
-            {{ $t('about.update.check') }}
-          </button>
-          <button v-if="isReady" class="btn btn-primary btn-sm" @click="installUpdate">
-            {{ $t('about.update.install') }}
-          </button>
-        </div>
+        <button class="btn btn-ghost btn-sm" @click="check()">
+          {{ $t('update.check') }}
+        </button>
       </div>
 
       <div class="about-github">

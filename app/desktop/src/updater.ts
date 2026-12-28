@@ -1,77 +1,79 @@
-import type { DesktopUpdateStatus } from 'schema-editor-bridge'
-import { initialStatus, reduceUpdateStatus, type UpdateEvent } from './update-state'
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
+import { app } from 'electron'
+import { autoUpdater, CancellationToken } from 'electron-updater'
+import { UPDATE_METADATA_BASE_URL, type UpdateSnapshot } from 'schema-editor-bridge'
+import {
+  createMockCancellationToken,
+  createMockUpdater,
+  mockReleaseChannels,
+  readMockUpdateConfig,
+} from './mock-updater'
+import {
+  createUpdateService,
+  type UpdaterAdapter,
+  type UpdateService,
+  type UpdateServiceOptions,
+} from './update-service'
 
-/**
- * External capabilities the updater depends on: adapted by the main process with electron-updater.
- * The state advancing logic is decoupled from them so it can be tested on its own.
- */
-export interface UpdaterHost {
-  /** Only packaged builds have an update source; false in dev mode */
-  readonly updateSupported: boolean
-  readonly currentVersion: string
-  checkForUpdates(): Promise<unknown>
-  quitAndInstall(): void
-  onUpdateAvailable(listener: (version: string) => void): void
-  onUpdateNotAvailable(listener: () => void): void
-  onDownloadProgress(listener: (percent: number) => void): void
-  onDownloaded(listener: (version: string) => void): void
-  onError(listener: (error: unknown) => void): void
+// The desktop package carries no version of its own in source; packaging
+// injects the root package.json version into the manifest, so in dev
+// app.getVersion() reports Electron's version instead.
+function resolveCurrentVersion(): string {
+  if (app.isPackaged) return app.getVersion()
+  try {
+    const rootPackage = JSON.parse(
+      readFileSync(path.join(app.getAppPath(), '../../package.json'), 'utf8'),
+    ) as { version?: string }
+    return rootPackage.version ?? app.getVersion()
+  } catch {
+    return app.getVersion()
+  }
 }
 
-export interface DesktopUpdater {
-  status(): DesktopUpdateStatus
-  check(): Promise<DesktopUpdateStatus>
-  install(): Promise<void>
-  /** Quit-and-install has been requested; the renderer leave guard must allow unload */
-  isInstalling(): boolean
-}
-
-/** Create the update state machine; state changes are pushed to the renderer via publish */
-export function createUpdater(
-  host: UpdaterHost,
-  publish: (status: DesktopUpdateStatus) => void,
-): DesktopUpdater {
-  let status = initialStatus(host.currentVersion, host.updateSupported)
-  let installing = false
-
-  const currentState = () => status.state
-
-  function apply(event: UpdateEvent): void {
-    const next = reduceUpdateStatus(status, event)
-    if (next === status) return
-    status = next
-    publish(status)
-  }
-
-  host.onUpdateAvailable(version => apply({ type: 'available', version }))
-  host.onUpdateNotAvailable(() => apply({ type: 'up-to-date' }))
-  host.onDownloadProgress(percent => apply({ type: 'progress', percent }))
-  host.onDownloaded(version => apply({ type: 'downloaded', version }))
-  host.onError(() => apply({ type: 'failed' }))
-
-  async function check(): Promise<DesktopUpdateStatus> {
-    if (!host.updateSupported || currentState() === 'checking') return status
-    apply({ type: 'checking' })
-    try {
-      await host.checkForUpdates()
-      // If events are missing, finish as up-to-date so the UI does not stay in checking
-      if (currentState() === 'checking') apply({ type: 'up-to-date' })
-    } catch {
-      apply({ type: 'failed' })
-    }
-    return status
-  }
-
-  async function install(): Promise<void> {
-    if (currentState() !== 'ready' || installing) return
-    installing = true
-    host.quitAndInstall()
-  }
-
+function currentRuntime() {
   return {
-    status: () => status,
-    check,
-    install,
-    isInstalling: () => installing,
+    currentVersion: resolveCurrentVersion(),
+    platform: process.platform,
+    isPackaged: app.isPackaged,
+    appImage: Boolean(process.env.APPIMAGE),
+    // A portable exe cannot overwrite itself, so online updates are disabled there
+    portable: Boolean(process.env.PORTABLE_EXECUTABLE_DIR),
   }
+}
+
+export function createDesktopUpdateService(
+  onChange: (snapshot: UpdateSnapshot) => void,
+): UpdateService {
+  const runtime = currentRuntime()
+  // Unpackaged builds report `unsupported` before any check; the mock lets the
+  // whole UI/IPC/state-machine path run without a release or network access.
+  const mock = runtime.isPackaged ? null : readMockUpdateConfig(runtime.currentVersion)
+  if (mock) {
+    console.info(`[Schema Editor] update check is mocked: ${mock.scenario}`)
+    const service = createUpdateService(
+      createMockUpdater(mock),
+      runtime,
+      onChange,
+      {
+        forceSupported: true,
+        metadataBaseUrl: null,
+        fetchChannels: async () => mockReleaseChannels(mock),
+        createCancellationToken: createMockCancellationToken,
+      },
+    )
+    // 'github' skips the mirror probe, so the mock never sends real requests.
+    return { ...service, download: () => service.download('github') }
+  }
+
+  const options: UpdateServiceOptions = {
+    metadataBaseUrl: UPDATE_METADATA_BASE_URL,
+    createCancellationToken: () => new CancellationToken(),
+  }
+  return createUpdateService(
+    autoUpdater as unknown as UpdaterAdapter,
+    runtime,
+    onChange,
+    options,
+  )
 }

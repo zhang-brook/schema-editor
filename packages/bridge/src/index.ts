@@ -21,6 +21,8 @@ export const DESKTOP_CHANNELS = {
   watchStop: 'desktop:watch-stop',
   watchEvent: 'desktop:watch-event',
   checkUpdate: 'desktop:check-update',
+  downloadUpdate: 'desktop:download-update',
+  cancelUpdate: 'desktop:cancel-update',
   getUpdateStatus: 'desktop:get-update-status',
   installUpdate: 'desktop:install-update',
   updateStatus: 'desktop:update-status',
@@ -55,25 +57,8 @@ export interface DesktopWatchEvent {
   relativePath: string
 }
 
-/** Update flow state; `unsupported` means online updates are disabled in the current environment, `idle` means no check has run yet */
-export type DesktopUpdateState =
-  | 'unsupported'
-  | 'idle'
-  | 'checking'
-  | 'up-to-date'
-  | 'downloading'
-  | 'ready'
-  | 'failed'
-
-export interface DesktopUpdateStatus {
-  state: DesktopUpdateState
-  /** Currently running version */
-  currentVersion: string
-  /** Version available remotely; only present from `downloading` onward */
-  availableVersion?: string
-  /** Download progress, 0-100 */
-  percent?: number
-}
+export * from './update'
+import type { UpdateChannel, UpdateDownloadSource, UpdateSnapshot } from './update'
 
 /** Bridge object exposed to the renderer */
 export interface DesktopBridge {
@@ -101,14 +86,22 @@ export interface DesktopBridge {
   watchStop(id: number): Promise<DesktopFsResult<null>>
   /** Registers the single event callback; events come from all active watches */
   setWatchHandler(handler: (event: DesktopWatchEvent) => void): void
-  /** Reads the current update status without triggering a network check */
-  getUpdateStatus(): Promise<DesktopUpdateStatus>
-  /** Starts one update check; when a new version is found the download begins and progress is pushed via setUpdateHandler */
-  checkUpdate(): Promise<DesktopUpdateStatus>
-  /** Restarts and installs the downloaded update; ignored when the download has not finished */
+  /** Reads the current update snapshot without triggering a network check */
+  getUpdateStatus(): Promise<UpdateSnapshot>
+  /**
+   * Runs one update check. `allowPrerelease` includes alpha releases, `channel`
+   * picks a specific release line, and `force` re-checks even after a download.
+   * The download itself starts only through downloadUpdate.
+   */
+  checkUpdate(allowPrerelease?: boolean, channel?: UpdateChannel, force?: boolean): Promise<UpdateSnapshot>
+  /** Downloads the installer found by the last check; source picks GitHub, a mirror, or auto fallback */
+  downloadUpdate(source?: UpdateDownloadSource): Promise<void>
+  /** Cancels an in-flight download and returns to the available state */
+  cancelUpdate(): Promise<void>
+  /** Restarts and installs the downloaded update; throws when the download has not finished */
   installUpdate(): Promise<void>
-  /** Registers the single update status callback */
-  setUpdateHandler(handler: (status: DesktopUpdateStatus) => void): void
+  /** Registers the single update snapshot callback */
+  setUpdateHandler(handler: (status: UpdateSnapshot) => void): void
   /** Saved title bar mode for the next launch; may differ from the applied mode until the app is relaunched */
   getTitleBarModePreference(): Promise<DesktopTitleBarMode>
   /** Persists the title bar mode for the next launch; the current window keeps its chrome until relaunch */

@@ -1,0 +1,24 @@
+{
+  "repository": {
+    "owner": "zhang-brook",
+    "repo": "schema-editor"
+  },
+  "update": {
+    "metadataBaseUrl": null,
+    "mirrors__comment": "Outer array = tiers, probed strictly in order. Inner array = mirrors of one tier, probed concurrently; the first usable one wins. Every mirror is an object with a kind: \"cnb\" takes repo + tag (a public release repository whose fixed tag holds each updater installer under the same file name it has on GitHub), \"github-proxy\" takes base (a path-prefix proxy, <base>/https://github.com/...). Each tier gets a 3-second probe timeout. The installer is always verified against the sha512 from the channel metadata, so mirrors only serve bytes.",
+    "mirrors": [
+      [
+        { "kind": "github-proxy", "base": "https://gh-proxy.com" },
+        { "kind": "github-proxy", "base": "https://v4.gh-proxy.org" },
+        { "kind": "github-proxy", "base": "https://v6.gh-proxy.org" },
+        { "kind": "github-proxy", "base": "https://cdn.gh-proxy.org/" },
+        { "kind": "github-proxy", "base": "https://axisnow.gh-proxy.org/" }
+      ],
+      [
+        { "kind": "github-proxy", "base": "https://ghproxy.net" },
+        { "kind": "github-proxy", "base": "https://ghproxy.homeboyc.cn" },
+        { "kind": "github-proxy", "base": "https://github.akams.cn" }
+      ]
+    ]
+  }
+}

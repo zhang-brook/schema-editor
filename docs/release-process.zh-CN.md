@@ -36,5 +36,6 @@ Release 资产：`schema-editor-vx.y.z.zip` / `.tar.gz`（网页版）；桌面�
 - 打包固定 `--publish never`：安装包与 `latest*.yml` 由 `publish` job 统一挂载。electron-builder 在 tag 上构建会默认自行上传，CI 没有 `GH_TOKEN` 时整条打包会失败
 - 未配置代码签名：Windows 首次安装会出现 SmartScreen 提示；macOS 包会被 Gatekeeper 拦截且暂不展示应用内更新入口，签名与公证完成后再开放
 - 已发布的 Release 不要删掉 `latest.yml` / `latest-mac.yml` / `latest-linux.yml` 或改动画廊里的安装包，否则已安装的应用检查不到更新或校验失败
-- 应用内更新只读 `releases/latest`，GitHub 会跳过草稿与预发布版本；标记为 prerelease 的 tag 打包再全，安装版也检查不到
+- 应用内更新默认只查 `releases/latest`；在更新弹窗勾选「检查测试版」后会把预发布 Release 一并纳入检查（electron-updater 的预发布通道要求该 Release 带对应平台的更新元数据）
+- 更新镜像梯队与自建元数据地址在根目录 `project.config.json` 的 `update` 中配置（自建源 `metadataBaseUrl` 为空时只走 GitHub 与镜像兜底）；开发模式下设置 `SCHEMA_EDITOR_MOCK_UPDATE=available|none|error` 可在本地走完整个更新弹窗流程
 

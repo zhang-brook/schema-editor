@@ -58,6 +58,18 @@ pnpm desktop:dev
 pnpm desktop:dist
 ```
 
+## CLI (Node.js)
+
+[schema-editor-cli](https://www.npmjs.com/package/schema-editor-cli) brings the same validation and SQL generation to the command line (Node.js >= 22.18.0):
+
+```sh
+npx schema-editor-cli validate [dir] [--json] [--strict]
+npx schema-editor-cli generate [dir] [--out <dir>]
+npx schema-editor-cli schema [name]
+```
+
+See [app/cli/README.md](./app/cli/README.md) for the full command reference.
+
 ## Usage
 
 1. **Open a folder**: Choose "File → Open Folder" (Ctrl+O / ⌘O) and select an empty folder or an existing project folder (containing `common.json` + `current/`). You can also drop a folder into the window

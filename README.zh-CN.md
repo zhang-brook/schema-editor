@@ -58,6 +58,18 @@ pnpm desktop:dev
 pnpm desktop:dist
 ```
 
+## 命令行工具（Node.js）
+
+[schema-editor-cli](https://www.npmjs.com/package/schema-editor-cli) 在命令行中提供与编辑器一致的校验与 SQL 生成能力（需要 Node.js >= 22.18.0）：
+
+```sh
+npx schema-editor-cli validate [目录] [--json] [--strict]
+npx schema-editor-cli generate [目录] [--out <目录>]
+npx schema-editor-cli schema [名称]
+```
+
+完整命令说明见 [app/cli/README.zh-CN.md](./app/cli/README.zh-CN.md)。
+
 ## 使用说明
 
 1. **打开文件夹**：点击顶部「文件 → 打开文件夹」（Ctrl+O / ⌘O），选择一个空文件夹或已有项目文件夹（含 `common.json` + `current/`），也可以直接把文件夹拖入窗口

@@ -1,5 +1,25 @@
 # Changelog
 
+## v0.12.0-alpha.0
+
+[compare changes](https://github.com/zhang-brook/schema-editor/compare/v0.11.1...v0.12.0-alpha.0)
+
+### 🚀 Features
+
+- **desktop:** Add NotaDown-style in-app updater with mirrors and channels ([a693c66](https://github.com/zhang-brook/schema-editor/commit/a693c66))
+
+### 🩹 Bug Fixes
+
+- **desktop:** Derive mock update asset from runtime platform ([c174321](https://github.com/zhang-brook/schema-editor/commit/c174321))
+
+### 🏡 Chores
+
+- **cli:** Bump schema-editor-cli to 0.1.1 ([dac1c8a](https://github.com/zhang-brook/schema-editor/commit/dac1c8a))
+
+### 🤖 CI
+
+- **release:** Mirror installers to CNB and upload update metadata to COS ([4f3befd](https://github.com/zhang-brook/schema-editor/commit/4f3befd))
+
 ## v0.11.1
 
 [compare changes](https://github.com/zhang-brook/schema-editor/compare/v0.11.0...v0.11.1)

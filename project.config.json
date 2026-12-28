@@ -4,9 +4,10 @@
     "repo": "schema-editor"
   },
   "update": {
-    "metadataBaseUrl": null,
-    "mirrors__comment": "Outer array = tiers, probed strictly in order. Inner array = mirrors of one tier, probed concurrently; the first usable one wins. Every mirror is an object with a kind: \"cnb\" takes repo + tag (a public release repository whose fixed tag holds each updater installer under the same file name it has on GitHub), \"github-proxy\" takes base (a path-prefix proxy, <base>/https://github.com/...). Each tier gets a 3-second probe timeout. The installer is always verified against the sha512 from the channel metadata, so mirrors only serve bytes.",
+    "metadataBaseUrl": "https://schema-editor-dl.brookzhang.com/updater",
+    "mirrors__comment": "Outer array = tiers, probed strictly in order. Inner array = mirrors of one tier, probed concurrently regardless of kind; the first usable one wins. Every mirror is an object with a kind: \"cnb\" takes repo + tag (a public release repository whose fixed tag holds each updater installer under the same file name it has on GitHub), \"github-proxy\" takes base (a path-prefix proxy, <base>/https://github.com/...). Each tier gets a 3-second probe timeout. The installer is always verified against the sha512 from the channel metadata, so mirrors only serve bytes.",
     "mirrors": [
+      [{ "kind": "cnb", "repo": "abrooka/schema-editor-release", "tag": "update" }],
       [
         { "kind": "github-proxy", "base": "https://gh-proxy.com" },
         { "kind": "github-proxy", "base": "https://v4.gh-proxy.org" },

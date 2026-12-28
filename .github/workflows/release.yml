@@ -138,12 +138,56 @@ jobs:
             app/desktop/release/latest*.yml
           if-no-files-found: error
 
+  # Mirrors the desktop updater installers (Windows exe, Linux AppImage) to the
+  # public CNB release repository clients probe before any GitHub proxy. Needs
+  # the repository secret CNB_TOKEN and the repository/tag from
+  # project.config.json (update.mirrors, the mirror whose kind is "cnb"). Runs
+  # after desktop packaging and before publish, so installers are downloadable
+  # from CNB before any channel file (the GitHub Release's latest*.yml or the
+  # COS copy) points at the version. A failure blocks publish on purpose;
+  # re-run failed jobs after fixing it. See docs/release-process.md.
+  desktop-mirror-cnb:
+    name: Mirror desktop installers to CNB
+    needs: desktop
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    # Only read access: this job never writes to the repository or to a
+    # release, and the CNB credential lives in this job alone. actions: read is
+    # what download-artifact uses to list the run's artifacts.
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      # Only the two platforms that take part in the updater mirror, not the
+      # whole artifact set the release publishes.
+      - uses: actions/download-artifact@v7
+        with:
+          name: desktop-windows
+          path: artifacts
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: desktop-linux
+          path: artifacts
+
+      - name: Publish installers to the CNB mirror
+        env:
+          CNB_TOKEN: ${{ secrets.CNB_TOKEN }}
+        run: node scripts/publish-cnb.mjs --dir artifacts
+
   publish:
     name: Publish GitHub Release
     runs-on: ubuntu-latest
-    needs: [build, deploy, desktop]
+    needs: [build, deploy, desktop, desktop-mirror-cnb]
     # deploy is skipped for prerelease tags, which still publish their assets
-    if: ${{ !cancelled() && needs.build.result == 'success' && needs.desktop.result == 'success' && (needs.deploy.result == 'success' || needs.deploy.result == 'skipped') }}
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.desktop.result == 'success' && needs.desktop-mirror-cnb.result == 'success' && (needs.deploy.result == 'success' || needs.deploy.result == 'skipped') }}
     permissions:
       contents: write
     steps:
@@ -229,6 +273,62 @@ jobs:
           # Release convention shared by the abrooka apps: a tag with a hyphen
           # after the version (v1.2.3-beta.1) publishes as a GitHub pre-release;
           # a plain v1.2.3 tag publishes as the current stable release.
-          # Pre-releases are skipped by releases/latest, so they do not reach the
-          # in-app updater.
+          # Stable checks read releases/latest and skip pre-releases; pre-releases are
+          # only offered when the user enables alpha checks or the installed build
+          # is itself a prerelease.
           prerelease: ${{ contains(github.ref_name, '-') }}
+
+  # Separate job so a failed upload can be retried on its own ("Re-run failed
+  # jobs") without rebuilding the release. See docs/release-process.md.
+  metadata:
+    name: Upload update metadata to COS
+    needs: publish
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Build channel files
+        run: node scripts/update-metadata.mjs --tag "$GITHUB_REF_NAME"
+
+      - name: Install coscli
+        env:
+          COSCLI_VERSION: v1.0.9
+          COSCLI_SHA256: a07de5ba2800147a700ed29036b0c76a4229088cee68e1682d0eae19b638a915
+        run: |
+          curl -fsSL "https://github.com/tencentyun/coscli/releases/download/${COSCLI_VERSION}/coscli-${COSCLI_VERSION}-linux-amd64" -o coscli
+          echo "${COSCLI_SHA256}  coscli" | sha256sum -c -
+          chmod +x coscli
+          ./coscli --version
+
+      - name: Upload channel files
+        env:
+          TENCENTCLOUD_SECRET_ID: ${{ secrets.TENCENTCLOUD_SECRET_ID }}
+          TENCENTCLOUD_SECRET_KEY: ${{ secrets.TENCENTCLOUD_SECRET_KEY }}
+        run: |
+          umask 077
+          config="$RUNNER_TEMP/cos.yaml"
+          # The CI key only has COS data-write permission, so coscli must not
+          # HEAD the bucket to detect its type; declare the bucket in config.
+          cat > "$config" <<EOF
+          cos:
+            base:
+              secretid: ${TENCENTCLOUD_SECRET_ID}
+              secretkey: ${TENCENTCLOUD_SECRET_KEY}
+              protocol: https
+              disableautofetchbuckettype: "true"
+            buckets:
+              - name: schema-editor-1302260381
+                alias: schema-editor
+                region: ap-shanghai
+                endpoint: cos.ap-shanghai.myqcloud.com
+          EOF
+          for file in update-metadata/*.yml; do
+            ./coscli --config-path "$config" cp "$file" "cos://schema-editor/updater/$(basename "$file")"
+          done
+          rm -f "$config"

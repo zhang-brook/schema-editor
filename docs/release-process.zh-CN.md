@@ -26,6 +26,29 @@ Release 资产：`schema-editor-vx.y.z.zip` / `.tar.gz`（网页版）；桌面�
 
 文件名里的版本号取自根 `package.json`，与 tag 保持一致。
 
+## 自建更新元数据（COS + CDN）
+
+桌面端默认从 GitHub 读取渠道文件（`latest.yml`、`latest-linux.yml`、`alpha.yml`、`alpha-linux.yml`）。检查前会先用 4 秒超时探测 GitHub，连不上时改从 `https://schema-editor-dl.brookzhang.com/updater/` 读取（配置在 [project.config.json](../project.config.json) 的 `update.metadataBaseUrl`）。
+
+每次发布都会运行 [release.yml](../.github/workflows/release.yml) 中的 `metadata` job（`needs: publish`）：执行 `node scripts/update-metadata.mjs --tag <tag>`，从 GitHub Release 拉取渠道文件、校验版本号并把安装包地址改写成 GitHub 绝对地址，再用固定版本的 coscli 上传到 `schema-editor-1302260381` 桶（地域 `ap-shanghai`）的 `updater/` 前缀。正式 tag 刷新 `latest*.yml` 并把 `alpha*.yml` 指向最新的预发布版本；预发布 tag 只刷新 `alpha*.yml`。job 失败时在 Actions 里单独重跑该 job 即可，不用重新打包。
+
+仓库需要 `TENCENTCLOUD_SECRET_ID`、`TENCENTCLOUD_SECRET_KEY` 两个 secret（`QcloudCOSDataWriteOnly` 预设权限足够，job 里关闭了 coscli 的桶类型探测）。存储桶必须允许匿名读（公有读私有写，或给 CDN 回源授权），否则客户端从 CDN 取渠道文件会得到 403。CDN 保持默认的查询参数参与缓存键（客户端用时间戳参数绕缓存）；如果开启了忽略查询参数，请把 `/updater/*` 的缓存 TTL 设得很短。
+
+客户端请求 `<base>/latest.yml`（Windows）和 `<base>/latest-linux.yml`（Linux AppImage）；勾选检查测试版时改请求 `<base>/alpha.yml` 或 `<base>/alpha-linux.yml`。渠道文件只负责版本号、说明和安装包 sha512；安装包字节先直连 GitHub，失败后按镜像梯队回退。
+
+## CNB 更新镜像（第一梯队）
+
+安装包按固定顺序尝试：先直连 GitHub，再按 [project.config.json](../project.config.json) 中 `update.mirrors` 的梯队探测镜像。第一梯队是公开的 CNB Release 仓库 `abrooka/schema-editor-release` 的固定 tag `update`，之后几梯队是 GitHub 代理。渠道文件仍留在 GitHub 与自建源，sha512 校验不依赖镜像。
+
+发布顺序保证安装包先于元数据：`desktop` 打包完成后 `desktop-mirror-cnb` 上传并匿名复验 Windows 安装版和 Linux AppImage，`publish` 依赖它，`metadata` 最后刷新 COS 渠道文件；镜像失败会阻断发布。
+
+CNB 侧一次性配置：公开仓库 `abrooka/schema-editor-release`（有 `main` 分支）+ 仅限该仓库的访问令牌，权限勾选 **repo-release: 读写** 与 **repo-code: 读写**，存入仓库 secret `CNB_TOKEN`。旧版本需要补录时本地执行：
+
+```bash
+export CNB_TOKEN='<token>'
+pnpm publish:cnb -- --dir app/desktop/release
+```
+
 ## 注意
 
 - CHANGELOG 小节标题必须与 tag 一致，否则 Release 正文只有兜底文案

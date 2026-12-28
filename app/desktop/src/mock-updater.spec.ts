@@ -22,7 +22,7 @@ function setupMock(scenario: 'available' | 'none' | 'error') {
   })
   if (!config) throw new Error('mock config missing')
   return createUpdateService(
-    createMockUpdater(config),
+    createMockUpdater(config, runtime.platform),
     runtime,
     () => undefined,
     {
@@ -107,7 +107,7 @@ describe('mock updater', () => {
     })
     if (!alphaConfig) throw new Error('mock config missing')
     const alpha = createUpdateService(
-      createMockUpdater(alphaConfig),
+      createMockUpdater(alphaConfig, runtime.platform),
       { ...runtime, currentVersion: '0.11.2-alpha.3' },
       () => undefined,
       {

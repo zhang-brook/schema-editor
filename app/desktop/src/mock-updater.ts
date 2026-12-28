@@ -97,14 +97,17 @@ function wait(ms: number): Promise<void> {
   return new Promise(resolve => setTimeout(resolve, ms))
 }
 
-function installerName(version: string): string {
-  if (process.platform === 'linux') return `schema-editor-v${version}-linux-x86_64.AppImage`
+function installerName(version: string, platform: string): string {
+  if (platform === 'linux') return `schema-editor-v${version}-linux-x86_64.AppImage`
   return `schema-editor-v${version}-windows-x64-setup.exe`
 }
 
 // Drives the real UpdateService through its UpdaterAdapter seam. No network,
 // no installer: events, progress and cancellation behave like electron-updater.
-export function createMockUpdater(config: MockUpdateConfig): UpdaterAdapter {
+export function createMockUpdater(
+  config: MockUpdateConfig,
+  platform: string = process.platform,
+): UpdaterAdapter {
   const listeners = new Map<string, ((...args: never[]) => void)[]>()
 
   function emit(event: string, payload: unknown): void {
@@ -149,7 +152,7 @@ export function createMockUpdater(config: MockUpdateConfig): UpdaterAdapter {
         releaseDate: new Date().toISOString(),
         files: [
           {
-            url: installerName(version),
+            url: installerName(version, platform),
             sha512: 'mock-sha512',
             size: ASSET_SIZE,
           },

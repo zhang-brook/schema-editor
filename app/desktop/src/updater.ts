@@ -52,7 +52,7 @@ export function createDesktopUpdateService(
   if (mock) {
     console.info(`[Schema Editor] update check is mocked: ${mock.scenario}`)
     const service = createUpdateService(
-      createMockUpdater(mock),
+      createMockUpdater(mock, runtime.platform),
       runtime,
       onChange,
       {

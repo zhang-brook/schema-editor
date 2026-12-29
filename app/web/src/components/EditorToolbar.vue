@@ -221,11 +221,13 @@ onUnmounted(() => {
   -webkit-app-region: drag;
 }
 
-.menu-bar.is-integrated button,
-.menu-bar.is-integrated a,
-.menu-bar.is-integrated input,
-.menu-bar.is-integrated select,
-.menu-bar.is-integrated label {
+/* Scoped styles do not reach child components, so :deep is required for the
+   menu bar buttons, selects and popover triggers rendered by AppMenuBar etc. */
+.menu-bar.is-integrated :deep(button),
+.menu-bar.is-integrated :deep(a),
+.menu-bar.is-integrated :deep(input),
+.menu-bar.is-integrated :deep(select),
+.menu-bar.is-integrated :deep(label) {
   -webkit-app-region: no-drag;
 }
 

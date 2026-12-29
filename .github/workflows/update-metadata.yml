@@ -1,0 +1,78 @@
+name: Update metadata
+
+# Refreshes the self-hosted channel files (COS + CDN) for an already published
+# release without rebuilding it. Trigger by pushing a `metadata/vX.Y.Z` tag or
+# manually from the Actions tab with the release tag as input.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag whose channel files should be uploaded
+        required: true
+        type: string
+  push:
+    tags: ['metadata/v*']
+
+jobs:
+  metadata:
+    name: Upload update metadata to COS
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Build channel files
+        env:
+          INPUT_TAG: ${{ github.event.inputs.tag }}
+        run: |
+          tag="$INPUT_TAG"
+          if [ -z "$tag" ]; then
+            tag="${GITHUB_REF_NAME#metadata/}"
+          fi
+          case "$tag" in
+            v*) ;;
+            *) echo "Tag must start with v: $tag" >&2; exit 1 ;;
+          esac
+          echo "Uploading metadata for $tag"
+          node scripts/update-metadata.mjs --tag "$tag"
+
+      - name: Install coscli
+        env:
+          COSCLI_VERSION: v1.0.9
+          COSCLI_SHA256: a07de5ba2800147a700ed29036b0c76a4229088cee68e1682d0eae19b638a915
+        run: |
+          curl -fsSL "https://github.com/tencentyun/coscli/releases/download/${COSCLI_VERSION}/coscli-${COSCLI_VERSION}-linux-amd64" -o coscli
+          echo "${COSCLI_SHA256}  coscli" | sha256sum -c -
+          chmod +x coscli
+          ./coscli --version
+
+      - name: Upload channel files
+        env:
+          TENCENTCLOUD_SECRET_ID: ${{ secrets.TENCENTCLOUD_SECRET_ID }}
+          TENCENTCLOUD_SECRET_KEY: ${{ secrets.TENCENTCLOUD_SECRET_KEY }}
+        run: |
+          umask 077
+          config="$RUNNER_TEMP/cos.yaml"
+          # The CI key only has COS data-write permission, so coscli must not
+          # HEAD the bucket to detect its type; declare the bucket in config.
+          cat > "$config" <<EOF
+          cos:
+            base:
+              secretid: ${TENCENTCLOUD_SECRET_ID}
+              secretkey: ${TENCENTCLOUD_SECRET_KEY}
+              protocol: https
+              disableautofetchbuckettype: "true"
+            buckets:
+              - name: schema-editor-1302260381
+                alias: schema-editor
+                region: ap-shanghai
+                endpoint: cos.ap-shanghai.myqcloud.com
+          EOF
+          for file in update-metadata/*.yml; do
+            ./coscli --config-path "$config" cp "$file" "cos://schema-editor/updater/$(basename "$file")"
+          done
+          rm -f "$config"

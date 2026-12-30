@@ -20,7 +20,7 @@ const { t } = useI18n()
 
 const subTabs: readonly ProjectConfigSubTab[] = ['project', 'general', 'dialect']
 
-const activeSubTab = ref<ProjectConfigSubTab>('general')
+const activeSubTab = ref<ProjectConfigSubTab>('project')
 
 // Switch to “Project Info” when entered by clicking the menu bar title; immediate also covers the first mount and repeated clicks after mounting
 watch(() => store.projectInfoTabRequest, (pending) => {

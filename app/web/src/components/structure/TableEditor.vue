@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useEditorStore } from '@/stores/editor'
 import { getTablePreSql, getTablePostSql, type SqlDialect } from 'schema-editor-core/utils/sql-generator/shared'
@@ -13,8 +13,14 @@ import PrePostSqlEditor from '@/components/common/PrePostSqlEditor.vue'
 const store = useEditorStore()
 const { t } = useI18n()
 
-// A validation issue link may ask for the initial-data tab (e.g. issues inside initial-data.json)
+// A validation issue link / global search may ask for the structure or initial-data tab (also while already mounted on the same table)
 const activeTab = ref<'structure' | 'initial-data'>(store.consumeTableEditorTabRequest() ?? 'structure')
+
+watch(() => store.tableEditorTabRequest, (pending) => {
+  if (!pending) return
+  activeTab.value = pending
+  store.consumeTableEditorTabRequest()
+})
 
 const tabOptions = computed(() => [
   { value: 'structure' as const, label: t('tableEditor.tabStructure') },

@@ -8,6 +8,7 @@ import OpenFolderArt from '@/components/icon/OpenFolderArt.vue'
 import ProjectSettingsPanel from '@/components/settings/SettingsPanel.vue'
 import AddFieldModal from '@/components/modal/AddFieldModal.vue'
 import ImportSqlModal from '@/components/modal/ImportSqlModal.vue'
+import GlobalSearchModal from '@/components/modal/GlobalSearchModal.vue'
 import OpenGitRepoModal from '@/components/modal/OpenGitRepoModal.vue'
 import CommitDialog from '@/components/modal/CommitDialog.vue'
 import ConfirmModal from '@/components/modal/ConfirmModal.vue'
@@ -60,6 +61,9 @@ const confirmState = useConfirmState()
 
     <!-- Import SQL modal -->
     <ImportSqlModal />
+
+    <!-- Global search palette -->
+    <GlobalSearchModal />
 
     <!-- Open Git repository modal -->
     <OpenGitRepoModal />

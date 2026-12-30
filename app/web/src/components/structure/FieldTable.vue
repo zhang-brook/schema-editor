@@ -130,7 +130,11 @@ onMounted(() => {
   }
 })
 
-onBeforeUnmount(() => resizeObserver?.disconnect())
+onBeforeUnmount(() => {
+  resizeObserver?.disconnect()
+  if (highlightTimer) clearTimeout(highlightTimer)
+  rowRefs.length = 0
+})
 
 watch([visibleColumns, () => rows.value.length, filterText], () => {
   void nextTick(updateScrollState)
@@ -138,10 +142,43 @@ watch([visibleColumns, () => rows.value.length, filterText], () => {
 
 // ===== Row selection =====
 const selectedKey = ref<string | null>(null)
+const highlightedKey = ref<string | null>(null)
+let highlightTimer: ReturnType<typeof setTimeout> | null = null
+const rowRefs: (HTMLElement | null)[] = []
+
+function setRowRef(el: unknown, idx: number) {
+  rowRefs[idx] = el as HTMLElement | null
+}
 
 function keyOf(field: Field): string {
   return store.fieldKey(store.currentSchema!, store.currentTable!, field)
 }
+
+// Global search jump: scroll to the target field row and flash it briefly
+watch(
+  () => store.searchFocusTarget,
+  async (target) => {
+    if (!target || target.kind !== 'field') return
+    const schema = store.currentSchema
+    const table = store.currentTable
+    if (!schema || !table || schema.schema !== target.schemaName || table.name !== target.tableName) return
+    const field = table.fields[target.rowIdx]
+    if (!field) {
+      store.clearSearchFocus(target.nonce)
+      return
+    }
+    // Clear the quick filter so the matched row cannot be hidden
+    filterText.value = ''
+    selectedKey.value = keyOf(field)
+    highlightedKey.value = keyOf(field)
+    await nextTick()
+    rowRefs[target.rowIdx]?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    if (highlightTimer) clearTimeout(highlightTimer)
+    highlightTimer = setTimeout(() => { highlightedKey.value = null }, 2000)
+    store.clearSearchFocus(target.nonce)
+  },
+  { immediate: true },
+)
 
 // ===== Direct add field (no modal) =====
 const fieldNameInputRefs: (HTMLInputElement | null)[] = []
@@ -376,11 +413,13 @@ function overrideText(field: Field, db: SqlDialect, key: string): string {
         <tbody>
           <template v-for="{ field, idx: fIdx } in rows" :key="field.field_name + fIdx">
             <tr
+              :ref="(el) => setRowRef(el, fIdx)"
               class="data-row"
               :class="{
                 'common-field-row': store.isCommonField(field),
                 'commented-out-row': store.getResolvedField(field).is_commented_out,
                 'is-selected': selectedKey === keyOf(field),
+                'is-highlighted': highlightedKey === keyOf(field),
               }"
               @click="selectedKey = keyOf(field)"
               @dragover="onDragOver"
@@ -895,6 +934,12 @@ function overrideText(field: Field, db: SqlDialect, key: string): string {
 
 .fields-table tbody tr.data-row.is-selected {
   --row-bg: var(--accent-subtle-2);
+}
+
+/* Brief flash when jumping here from global search */
+.fields-table tbody tr.data-row.is-highlighted {
+  --row-bg: var(--accent-subtle);
+  box-shadow: inset 0 0 0 1px var(--accent-border);
 }
 
 .fields-table tbody tr.data-row {

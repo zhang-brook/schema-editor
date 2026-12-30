@@ -11,6 +11,7 @@ import ProjectBreadcrumb from '@/components/toolbar/ProjectBreadcrumb.vue'
 import SaveStatusPill from '@/components/toolbar/SaveStatusPill.vue'
 import AppearancePopover from '@/components/toolbar/AppearancePopover.vue'
 import AppButton from '@/components/ui/AppButton.vue'
+import SearchIcon from '@/components/icon/SearchIcon.vue'
 import {
   appliedTitleBarMode,
   desktopPlatform,
@@ -20,6 +21,10 @@ import { APP_NAME } from '@/utils/constants'
 
 const store = useEditorStore()
 const { locale } = useI18n()
+
+/** Platform modifier label for keyboard shortcut hints */
+const isMac = /mac|iphone|ipad|ipod/i.test(navigator.platform || navigator.userAgent || '')
+const searchShortcut = isMac ? '⌘⇧F' : 'Ctrl+Shift+F'
 
 /** Desktop chrome: the integrated mode merges the caption controls into this menu bar */
 const integratedChrome = computed(
@@ -97,6 +102,14 @@ function onKeydown(e: KeyboardEvent) {
     }
     return
   }
+  // Global search (Ctrl/Cmd+Shift+F, only when a project is open)
+  if (mod && e.shiftKey && e.code === 'KeyF') {
+    if (store.projectOpened) {
+      e.preventDefault()
+      store.openGlobalSearch()
+    }
+    return
+  }
   // Save to disk (Ctrl/Cmd+S, overrides the browser "Save page" shortcut)
   if (mod && !e.altKey && !e.shiftKey && (e.key === 's' || e.key === 'S')) {
     if (store.projectOpened) {
@@ -166,6 +179,19 @@ onUnmounted(() => {
     </template>
 
     <div class="menu-bar-right">
+      <!-- Global search trigger: opens the search palette across tables, fields, indexes and comments -->
+      <button
+        v-if="store.projectOpened"
+        type="button"
+        class="search-trigger"
+        :title="`${$t('globalSearch.title')} (${searchShortcut})`"
+        @click="store.openGlobalSearch()"
+      >
+        <SearchIcon />
+        <span class="search-trigger-label">{{ $t('globalSearch.title') }}</span>
+        <kbd class="search-trigger-kbd">{{ searchShortcut }}</kbd>
+      </button>
+
       <!-- Git repository mode: shows the data source repository and branch, click to open the repository page -->
       <a
         v-if="store.gitRepo"
@@ -259,6 +285,51 @@ onUnmounted(() => {
   gap: 8px;
   margin-left: auto;
   min-width: 0;
+}
+
+/* Global search trigger: compact command-palette style button in the top bar */
+.search-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: var(--control-h-sm);
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  color: var(--fg-muted);
+  font-family: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.12s ease, color 0.12s ease, background 0.12s ease;
+}
+
+.search-trigger:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-3);
+  color: var(--fg);
+}
+
+.search-trigger:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.search-trigger-label {
+  flex: none;
+}
+
+.search-trigger-kbd {
+  flex: none;
+  padding: 1px 5px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--fg-subtle);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 1.4;
 }
 
 /* Git data source badge: repository and branch */

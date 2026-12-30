@@ -9,6 +9,25 @@
     "edit": "編輯",
     "help": "說明"
   },
+  "globalSearch": {
+    "title": "全域搜尋",
+    "placeholder": "搜尋表、欄位、索引、註解…",
+    "close": "關閉",
+    "hint": "輸入關鍵字搜尋 Schema、表、欄位、索引、公共欄位與統一類型，支援以空格分隔多個關鍵字",
+    "noResults": "找不到與「{query}」相關的結果",
+    "count": "共 {n} 筆結果",
+    "truncated": "結果較多，僅顯示前 {n} 筆（共 {total} 筆）",
+    "footer": "↑↓ 選擇 · Enter 跳轉 · Esc 關閉",
+    "unnamedIndex": "（未命名索引）",
+    "groups": {
+      "schema": "Schema",
+      "table": "表",
+      "field": "欄位",
+      "index": "索引",
+      "commonField": "公共欄位",
+      "unifiedType": "統一類型"
+    }
+  },
   "history": {
     "undo": "撤銷",
     "redo": "重做",

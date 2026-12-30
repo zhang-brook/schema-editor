@@ -9,6 +9,25 @@
     "edit": "Edit",
     "help": "Help"
   },
+  "globalSearch": {
+    "title": "Global search",
+    "placeholder": "Search tables, fields, indexes, comments…",
+    "close": "Close",
+    "hint": "Search schemas, tables, fields, indexes, common fields and unified types. Separate multiple terms with spaces.",
+    "noResults": "No results for “{query}”",
+    "count": "{n} result(s)",
+    "truncated": "Showing the first {n} of {total} results",
+    "footer": "↑↓ Select · Enter Jump · Esc Close",
+    "unnamedIndex": "(unnamed index)",
+    "groups": {
+      "schema": "Schema",
+      "table": "Table",
+      "field": "Field",
+      "index": "Index",
+      "commonField": "Common field",
+      "unifiedType": "Unified type"
+    }
+  },
   "history": {
     "undo": "Undo",
     "redo": "Redo",

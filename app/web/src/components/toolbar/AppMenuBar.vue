@@ -161,6 +161,15 @@ function onFileMenuOpen(open: boolean) {
               <span>{{ $t('history.redo') }}</span>
               <span class="menu-shortcut">{{ isMac ? '⌘⇧Z' : 'Ctrl+Shift+Z / Ctrl+Y' }}</span>
             </DropdownMenuItem>
+            <DropdownMenuSeparator class="menu-separator" />
+            <DropdownMenuItem
+              class="menu-dropdown-item"
+              :disabled="!store.projectOpened"
+              @select="store.openGlobalSearch()"
+            >
+              <span>{{ $t('globalSearch.title') }}</span>
+              <span class="menu-shortcut">{{ isMac ? '⌘⇧F' : 'Ctrl+Shift+F' }}</span>
+            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenuPortal>
       </DropdownMenuRoot>

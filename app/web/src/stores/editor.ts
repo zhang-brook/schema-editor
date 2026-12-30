@@ -7,6 +7,7 @@ import type {
   InitialData,
 } from 'schema-editor-core/types/schema'
 import type { ProjectConfigSubTab, SettingsTab } from '@/types/settings'
+import type { SearchFocusTarget } from '@/types/search'
 import { isFileSystemAccessSupported, isNewStructure, isEmptyFolder } from 'schema-editor-core/utils/file-helpers'
 import { checkVersion } from 'schema-editor-core/utils/structure-migrations/version-utils'
 import { runStructureMigrations } from 'schema-editor-core/utils/structure-migrations'
@@ -57,6 +58,10 @@ export const useEditorStore = defineStore('editor', () => {
   const expandedIndexes = reactive(new Set<string>())
   // ===== Project settings (VSCode style: left tab switch) =====
   const settingsTab = ref<SettingsTab>('structure')
+  // ===== Global search =====
+  const showGlobalSearch = ref(false)
+  const searchFocusTarget = ref<SearchFocusTarget | null>(null)
+  let searchFocusNonce = 0
   const toastMsg = ref('')
   const toastVisible = ref(false)
   const showAddFieldModal = ref(false)
@@ -243,6 +248,27 @@ export const useEditorStore = defineStore('editor', () => {
     const tab = projectConfigSubTabRequest.value
     projectConfigSubTabRequest.value = null
     return tab
+  }
+
+  // ===== Global search (toolbar trigger / Ctrl+Shift+F) =====
+
+  function openGlobalSearch() {
+    if (!projectOpened.value) return
+    showGlobalSearch.value = true
+  }
+
+  function closeGlobalSearch() {
+    showGlobalSearch.value = false
+  }
+
+  /** Ask the table editor to scroll to and briefly highlight a field / index row after navigating */
+  function requestSearchFocus(target: Omit<SearchFocusTarget, 'nonce'>) {
+    searchFocusTarget.value = { ...target, nonce: ++searchFocusNonce }
+  }
+
+  /** Clear the focus request once the target row handled it (nonce guards against clearing a newer request) */
+  function clearSearchFocus(nonce: number) {
+    if (searchFocusTarget.value?.nonce === nonce) searchFocusTarget.value = null
   }
 
   // ===== Enabled SQL dialects (project level, stored in common.json.enabled_dialects) =====
@@ -537,6 +563,8 @@ export const useEditorStore = defineStore('editor', () => {
     selectedSchemaIdx.value = -1
     selectedTableIdx.value = -1
     settingsTab.value = 'structure'
+    showGlobalSearch.value = false
+    searchFocusTarget.value = null
     expandedFields.clear()
     expandedIndexes.clear()
     history.clear()
@@ -1200,6 +1228,12 @@ export const useEditorStore = defineStore('editor', () => {
     tableEditorTabRequest,
     requestTableEditorTab,
     consumeTableEditorTabRequest,
+    showGlobalSearch,
+    searchFocusTarget,
+    openGlobalSearch,
+    closeGlobalSearch,
+    requestSearchFocus,
+    clearSearchFocus,
     overlayVisible,
     overlayText,
     confirmUpgradeStructure,

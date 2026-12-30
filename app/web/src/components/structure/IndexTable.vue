@@ -76,6 +76,41 @@ function indexKeyOf(index: Index, iIdx: number): string {
   return store.indexKey(store.currentSchema!, store.currentTable!, index, iIdx)
 }
 
+// ===== Global search jump highlight =====
+const highlightedIdx = ref<number | null>(null)
+let highlightTimer: ReturnType<typeof setTimeout> | null = null
+const rowRefs: (HTMLElement | null)[] = []
+
+function setRowRef(el: unknown, idx: number) {
+  rowRefs[idx] = el as HTMLElement | null
+}
+
+watch(
+  () => store.searchFocusTarget,
+  async (target) => {
+    if (!target || target.kind !== 'index') return
+    const schema = store.currentSchema
+    const table = store.currentTable
+    if (!schema || !table || schema.schema !== target.schemaName || table.name !== target.tableName) return
+    if (!table.indexes[target.rowIdx]) {
+      store.clearSearchFocus(target.nonce)
+      return
+    }
+    highlightedIdx.value = target.rowIdx
+    await nextTick()
+    rowRefs[target.rowIdx]?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    if (highlightTimer) clearTimeout(highlightTimer)
+    highlightTimer = setTimeout(() => { highlightedIdx.value = null }, 2000)
+    store.clearSearchFocus(target.nonce)
+  },
+  { immediate: true },
+)
+
+onBeforeUnmount(() => {
+  if (highlightTimer) clearTimeout(highlightTimer)
+  rowRefs.length = 0
+})
+
 // ===== Logical delete awareness =====
 
 /** Project-level logical delete field (used as a placeholder hint for index-level overrides) */
@@ -326,8 +361,9 @@ const overrideTypeOptions = computed(() => [
         <tbody>
           <template v-for="(index, iIdx) in store.currentTable.indexes" :key="iIdx">
             <tr
+              :ref="(el) => setRowRef(el, iIdx)"
               class="data-row"
-              :class="{ 'index-expanded': store.expandedIndexes.has(indexKeyOf(index, iIdx)) }"
+              :class="{ 'index-expanded': store.expandedIndexes.has(indexKeyOf(index, iIdx)), 'is-highlighted': highlightedIdx === iIdx }"
               @dragover="onDragOver"
               @dragleave="onDragLeave"
               @drop="onDrop($event, iIdx)"
@@ -627,6 +663,12 @@ const overrideTypeOptions = computed(() => [
 .indexes-table tbody tr.data-row:hover,
 .indexes-table tbody tr.data-row.index-expanded {
   --row-bg: var(--surface-2);
+}
+
+/* Brief flash when jumping here from global search */
+.indexes-table tbody tr.data-row.is-highlighted {
+  --row-bg: var(--accent-subtle);
+  box-shadow: inset 0 0 0 1px var(--accent-border);
 }
 
 .indexes-table th.col-lead {

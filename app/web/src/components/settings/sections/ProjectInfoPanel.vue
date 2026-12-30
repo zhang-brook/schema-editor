@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useEditorStore } from '@/stores/editor'
+import type { ValidationIssue } from 'schema-editor-core/core/validation'
 import { resolveValidationTarget, type ValidationTarget } from '@/utils/validation-target'
 
 const store = useEditorStore()
@@ -23,6 +24,12 @@ function targetName(target: ValidationTarget): string {
   if (target.kind === 'table') return `${target.schemaName || fallback}.${target.tableName || fallback}`
   if (target.kind === 'schema') return target.schemaName || fallback
   return ''
+}
+
+/** Render the issue text in the current UI language; falls back to the English message when no key is attached */
+function issueMessage(issue: ValidationIssue): string {
+  if (!issue.messageKey) return issue.message
+  return t(issue.messageKey, issue.messageParams ?? {})
 }
 
 function jumpText(target: ValidationTarget): string {
@@ -115,7 +122,7 @@ function jumpToTarget(target: ValidationTarget) {
                     <span class="validation-jump-arrow" aria-hidden="true">↗</span>
                   </button>
                 </div>
-                <div class="validation-message">{{ issue.message }}</div>
+                <div class="validation-message">{{ issueMessage(issue) }}</div>
               </li>
             </ul>
             <p v-if="hiddenIssueCount > 0" class="form-hint">

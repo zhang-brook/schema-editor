@@ -31,25 +31,25 @@ describe('validateJsonSchema', () => {
   it('reports type, required, unknown and enum violations with pointers', () => {
     const violations = validateJsonSchema(schema, { level: 'mid', extra: { n: 'no' }, bogus: 1, tags: [] })
     expect(violations).toEqual(expect.arrayContaining([
-      { pointer: '/name', keyword: 'required', message: 'missing required property "name"' },
-      { pointer: '/level', keyword: 'enum', message: 'must be one of: "low", "high"' },
-      expect.objectContaining({ pointer: '/tags', keyword: 'minItems' }),
-      { pointer: '/extra/n', keyword: 'type', message: 'expected number, got string' },
-      expect.objectContaining({ pointer: '/bogus', keyword: 'additionalProperties' }),
+      expect.objectContaining({ pointer: '/name', keyword: 'required', message: 'missing required property "name"', messageKey: 'validation.required', messageParams: { key: 'name' } }),
+      expect.objectContaining({ pointer: '/level', keyword: 'enum', message: 'must be one of: "low", "high"', messageKey: 'validation.enumValue', messageParams: { allowed: '"low", "high"' } }),
+      expect.objectContaining({ pointer: '/tags', keyword: 'minItems', messageKey: 'validation.minItems', messageParams: { min: 1, actual: 0 } }),
+      expect.objectContaining({ pointer: '/extra/n', keyword: 'type', message: 'expected number, got string', messageKey: 'validation.type', messageParams: { expected: 'number', actual: 'string' } }),
+      expect.objectContaining({ pointer: '/bogus', keyword: 'additionalProperties', messageKey: 'validation.unknownPropertyWithAllowed', messageParams: { key: 'bogus', allowed: 'name, level, tags, extra, flag' } }),
     ]))
     expect(violations).toHaveLength(5)
   })
 
   it('rejects anything outside an enum and follows refs', () => {
     expect(validateJsonSchema(schema, { name: 'a', level: 'extreme' })).toEqual([
-      { pointer: '/level', keyword: 'enum', message: 'must be one of: "low", "high"' },
+      expect.objectContaining({ pointer: '/level', keyword: 'enum', message: 'must be one of: "low", "high"', messageKey: 'validation.enumValue' }),
     ])
   })
 
   it('stops descending after a type mismatch', () => {
     expect(validateJsonSchema(schema, { name: 1, tags: 'not-array' })).toEqual([
-      { pointer: '/name', keyword: 'type', message: 'expected string, got number' },
-      { pointer: '/tags', keyword: 'type', message: 'expected array, got string' },
+      expect.objectContaining({ pointer: '/name', keyword: 'type', message: 'expected string, got number', messageKey: 'validation.type' }),
+      expect.objectContaining({ pointer: '/tags', keyword: 'type', message: 'expected array, got string', messageKey: 'validation.type' }),
     ])
   })
 
@@ -71,7 +71,7 @@ describe('validateJsonSchema', () => {
     }
     const violations = validateJsonSchema(union, { value: 42 })
     expect(violations).toEqual([
-      { pointer: '/value', keyword: 'anyOf', message: 'must match one of: object{a} | object{b}' },
+      { pointer: '/value', keyword: 'anyOf', message: 'must match one of: object{a} | object{b}', messageKey: 'validation.anyOf', messageParams: { shapes: 'object{a} | object{b}' } },
     ])
     expect(validateJsonSchema(union, { value: { a: 'ok' } })).toEqual([])
     expect(validateJsonSchema(union, { value: { a: null } })).toEqual([])
@@ -87,7 +87,7 @@ describe('validateJsonSchema', () => {
       },
     }
     expect(validateJsonSchema(list, { rows: [{ cells: ['a', 2] }] })).toEqual([
-      { pointer: '/rows/0/cells/1', keyword: 'type', message: 'expected string, got number' },
+      { pointer: '/rows/0/cells/1', keyword: 'type', message: 'expected string, got number', messageKey: 'validation.type', messageParams: { expected: 'string', actual: 'number' } },
     ])
   })
 

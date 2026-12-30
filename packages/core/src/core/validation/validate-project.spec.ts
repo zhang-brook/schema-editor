@@ -105,7 +105,15 @@ describe('validateProject — structural validation', () => {
     Object.assign(project.common!, { generate_ai_guide: true })
     const issues = validateProject(project)
     expect(find(issues, 'unknown-property')).toEqual([
-      { severity: 'error', code: 'unknown-property', file: 'common.json', pointer: '/generate_ai_guide', message: expect.stringContaining('generate_ai_guide') },
+      expect.objectContaining({
+        severity: 'error',
+        code: 'unknown-property',
+        file: 'common.json',
+        pointer: '/generate_ai_guide',
+        message: expect.stringContaining('generate_ai_guide'),
+        messageKey: 'validation.unknownPropertyWithAllowed',
+        messageParams: expect.objectContaining({ key: 'generate_ai_guide' }),
+      }),
     ])
   })
 
@@ -453,5 +461,36 @@ describe('validateProject — initial data', () => {
     const project = fixture()
     project.initialData.set('app/users', { rows: [{ data: { created_at: '2026-01-01 00:00:00' } }], insert_mode: 'ignore' })
     expect(validateProject(project)).toEqual([])
+  })
+})
+
+describe('validateProject — localization descriptors', () => {
+  it('attaches a message key and interpolation params to semantic issues', () => {
+    const project = fixture()
+    project.common!.enabled_dialects = ['postgresql', 'sqlite']
+    project.common!.logical_delete = { enabled: true, field: 'deleted_at', mode: 'timestamp' }
+    project.schemas[0]!.tables[0]!.fields.push({ field_name: 'deleted_at', field_type: 'datetime' })
+    project.schemas[0]!.tables[0]!.indexes = [
+      { type: 'unique', name: 'uk_email', columns: [{ name: 'email' }] },
+      { type: 'index', name: 'idx_missing', columns: [{ name: 'ghost' }] },
+    ]
+    const issues = validateProject(project)
+    expect(find(issues, 'active-only-missing')[0]).toMatchObject({
+      messageKey: 'validation.activeOnlyMissing',
+      messageParams: { field: 'deleted_at', dialects: 'postgresql, sqlite' },
+    })
+    expect(find(issues, 'index-column-missing')[0]).toMatchObject({
+      messageKey: 'validation.indexColumnMissing',
+      messageParams: { column: 'ghost', table: 'users' },
+    })
+  })
+
+  it('picks the table-level empty / collision name variants', () => {
+    const project = fixture()
+    project.schemas[0]!.tables.push({ ...baseTable(), name: '' })
+    project.schemas[0]!.tables.push({ ...baseTable(), name: 'Users' })
+    const issues = validateProject(project)
+    expect(find(issues, 'empty-name').map(issue => issue.messageKey)).toContain('validation.emptyNameTable')
+    expect(find(issues, 'duplicate-name').map(issue => issue.messageKey)).toContain('validation.tableNameCollision')
   })
 })

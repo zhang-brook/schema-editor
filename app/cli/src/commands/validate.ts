@@ -23,9 +23,11 @@ export async function runValidate(root: string, options: { json?: boolean, stric
   const failed = errors > 0 || (options.strict === true && warnings > 0)
 
   if (options.json) {
+    // Keep the documented machine-readable shape (the localization descriptor stays internal to the editor)
+    const reportIssues = issues.map(({ severity, code, file, pointer, message }) => ({ severity, code, file, pointer, message }))
     return {
       exitCode: failed ? 1 : 0,
-      output: JSON.stringify({ ok: !failed, errors, warnings, issues }, null, 2),
+      output: JSON.stringify({ ok: !failed, errors, warnings, issues: reportIssues }, null, 2),
     }
   }
 

@@ -13,6 +13,7 @@ import { ALL_SQL_DIALECTS, getTableColumnNames, resolveField, resolveFieldTypeFo
 import { mergeLogicalDelete, resolveLogicalDeletePredicate } from '../../utils/logical-delete'
 import { withCommonDefaults } from '../workspace/normalization'
 import { validateJsonSchema, type JsonSchema, type SchemaKeyword } from './json-schema'
+import { validationMessage, type ValidationMessageKey, type ValidationMessageParams } from './messages'
 import commonSchemaJson from '../../../schema/common.schema.json'
 import databaseSchemaJson from '../../../schema/database.schema.json'
 import schemaSchemaJson from '../../../schema/schema.schema.json'
@@ -33,7 +34,11 @@ export interface ValidationIssue {
   code: string
   file: string
   pointer: string
+  /** English text for the CLI and other plain-text consumers */
   message: string
+  /** Localization key + interpolation params so the editor can render this issue in the user's language */
+  messageKey?: ValidationMessageKey
+  messageParams?: ValidationMessageParams
 }
 
 const commonSchema = commonSchemaJson as unknown as JsonSchema
@@ -72,6 +77,8 @@ function validateDocument(schema: JsonSchema, file: string, value: unknown, issu
       file,
       pointer: violation.pointer,
       message: violation.message,
+      messageKey: violation.messageKey,
+      ...(violation.messageParams ? { messageParams: violation.messageParams } : {}),
     })
   }
 }
@@ -137,7 +144,7 @@ function checkLogicalDeleteConfig(cfg: LogicalDeleteConfig, file: string, pointe
       code: 'logical-delete-custom-predicate-missing',
       file,
       pointer: `${pointer}/predicate`,
-      message: 'Logical delete mode "custom" requires predicate; until one is set it falls back to field-name inference',
+      ...validationMessage('validation.logicalDeletePredicateMissing'),
     })
   }
   if ((mode === 'timestamp' || mode === 'flag') && predicate && field) {
@@ -148,7 +155,7 @@ function checkLogicalDeleteConfig(cfg: LogicalDeleteConfig, file: string, pointe
         code: 'logical-delete-predicate-ignored',
         file,
         pointer: `${pointer}/predicate`,
-        message: `predicate "${predicate}" is ignored because mode is "${mode}"; the resolved predicate is "${expected}"`,
+        ...validationMessage('validation.logicalDeletePredicateIgnored', { predicate, mode, expected }),
       })
     }
   }
@@ -166,9 +173,14 @@ function checkObjectName(
   siblings: Map<string, string>,
   issues: ValidationIssue[],
 ): void {
-  const label = kind === 'schema' ? 'Schema' : 'Table'
   if (typeof name !== 'string' || name === '') {
-    issues.push({ severity: 'error', code: 'empty-name', file, pointer, message: `${label} name must not be empty` })
+    issues.push({
+      severity: 'error',
+      code: 'empty-name',
+      file,
+      pointer,
+      ...validationMessage(kind === 'schema' ? 'validation.emptyNameSchema' : 'validation.emptyNameTable'),
+    })
     return
   }
   if (!validName(name)) {
@@ -177,17 +189,24 @@ function checkObjectName(
       code: 'invalid-name',
       file,
       pointer,
-      message: `"${name}" is not a valid ${kind} name: it is used as a folder name, so it must not contain / \\ < > : " | ? * or control characters, end with a dot or space, or be a reserved device name`,
+      ...validationMessage(kind === 'schema' ? 'validation.invalidNameSchema' : 'validation.invalidNameTable', { name }),
     })
   }
   const disk = diskName(name)
   if (!disk) return
   const existing = siblings.get(disk)
   if (existing !== undefined) {
-    const message = existing === name
-      ? `Duplicate ${kind} name "${name}"`
-      : `${label} name "${name}" collides with "${existing}": both map to the folder name "${disk}"`
-    issues.push({ severity: 'error', code: 'duplicate-name', file, pointer, message })
+    const collision = existing !== name
+    const key: ValidationMessageKey = collision
+      ? (kind === 'schema' ? 'validation.schemaNameCollision' : 'validation.tableNameCollision')
+      : (kind === 'schema' ? 'validation.duplicateSchemaName' : 'validation.duplicateTableName')
+    issues.push({
+      severity: 'error',
+      code: 'duplicate-name',
+      file,
+      pointer,
+      ...validationMessage(key, collision ? { name, existing, disk } : { name }),
+    })
     return
   }
   siblings.set(disk, name)
@@ -218,14 +237,14 @@ function validateTable(
     const pointer = `/fields/${i}`
     const fieldName = typeof field.field_name === 'string' ? field.field_name : ''
     if (!fieldName) {
-      issues.push({ severity: 'error', code: 'empty-name', file: tableFile, pointer: `${pointer}/field_name`, message: 'Field name must not be empty' })
+      issues.push({ severity: 'error', code: 'empty-name', file: tableFile, pointer: `${pointer}/field_name`, ...validationMessage('validation.emptyNameField') })
     } else if (fieldNames.has(fieldName)) {
       issues.push({
         severity: 'error',
         code: 'duplicate-name',
         file: tableFile,
         pointer: `${pointer}/field_name`,
-        message: `Duplicate field name "${fieldName}" in table "${tableLabel}"`,
+        ...validationMessage('validation.duplicateFieldName', { field: fieldName, table: tableLabel }),
       })
     } else {
       fieldNames.add(fieldName)
@@ -239,7 +258,7 @@ function validateTable(
           code: 'common-field-missing',
           file: tableFile,
           pointer: `${pointer}/field_name`,
-          message: `Field "${fieldName}" uses a common field that is not defined in common.json common_used_fields`,
+          ...validationMessage('validation.commonFieldMissing', { field: fieldName }),
         })
         return
       }
@@ -255,7 +274,7 @@ function validateTable(
           code: 'unified-type-unknown',
           file: tableFile,
           pointer: `${pointer}/unified_type`,
-          message: `Unified type "${resolved.unified_type}" is not defined in common.json unified_types; the field falls back to its own field_type / dialect overrides`,
+          ...validationMessage('validation.unifiedTypeUnknown', { type: resolved.unified_type }),
         })
       }
     }
@@ -268,7 +287,7 @@ function validateTable(
         code: 'field-type-missing',
         file: tableFile,
         pointer,
-        message: `Field "${fieldName || `#${i}`}" resolves to an empty type for: ${missing.join(', ')}. Set unified_type, field_type, or the per-dialect field_type`,
+        ...validationMessage('validation.fieldTypeMissing', { field: fieldName || `#${i}`, dialects: missing.join(', ') }),
       })
     }
   })
@@ -289,7 +308,7 @@ function validateTable(
         code: 'index-type-unknown',
         file: tableFile,
         pointer: `${pointer}/type`,
-        message: `Index type ${unknownTypes.map(type => `"${type}"`).join(', ')} is not supported (expected "index" or "unique"); it is generated as a normal index`,
+        ...validationMessage('validation.indexTypeUnknown', { types: unknownTypes.map(type => `"${type}"`).join(', ') }),
       })
     }
 
@@ -297,7 +316,13 @@ function validateTable(
     asArray(index.columns).forEach((column, k) => {
       const columnName = isRecord(column) && typeof column.name === 'string' ? column.name : ''
       if (!columnName) {
-        issues.push({ severity: 'error', code: 'empty-name', file: tableFile, pointer: `${pointer}/columns/${k}/name`, message: 'Index column name must not be empty' })
+        issues.push({
+          severity: 'error',
+          code: 'empty-name',
+          file: tableFile,
+          pointer: `${pointer}/columns/${k}/name`,
+          ...validationMessage('validation.emptyNameIndexColumn'),
+        })
         return
       }
       if (!fieldNames.has(columnName)) {
@@ -306,7 +331,7 @@ function validateTable(
           code: 'index-column-missing',
           file: tableFile,
           pointer: `${pointer}/columns/${k}/name`,
-          message: `Index column "${columnName}" does not match any field of table "${tableLabel}"`,
+          ...validationMessage('validation.indexColumnMissing', { column: columnName, table: tableLabel }),
         })
       }
     })
@@ -319,7 +344,7 @@ function validateTable(
           code: 'duplicate-name',
           file: tableFile,
           pointer: `${pointer}/name`,
-          message: `Duplicate index name "${index.name}" in table "${tableLabel}"`,
+          ...validationMessage('validation.duplicateIndexName', { index: index.name, table: tableLabel }),
         })
       } else {
         indexNames.add(index.name)
@@ -335,7 +360,7 @@ function validateTable(
           code: 'active-only-not-unique',
           file: tableFile,
           pointer: `${pointer}/active_only`,
-          message: `active_only only takes effect on unique indexes; this index is not unique for: ${plain.join(', ')}`,
+          ...validationMessage('validation.activeOnlyNotUnique', { dialects: plain.join(', ') }),
         })
       }
     }
@@ -368,7 +393,7 @@ function validateTable(
               code: 'where-includes-logical-delete-field',
               file: tableFile,
               pointer: `${pointer}/${dialect}/where`,
-              message: `where already mentions the logical delete field "${ldField}"; for active_only unique indexes the not-deleted predicate is appended automatically, so it can be removed from where`,
+              ...validationMessage('validation.whereIncludesLogicalDeleteField', { field: ldField }),
             })
           }
         }
@@ -382,7 +407,7 @@ function validateTable(
             code: 'active-only-missing',
             file: tableFile,
             pointer: `${pointer}/active_only`,
-            message: `Unique index does not check active_only while logical delete field "${ldField}" exists; soft-deleted rows will still occupy uniqueness for: ${unguarded.join(', ')}. Check active_only, or ignore this warning if this index must stay unique across deleted rows`,
+            ...validationMessage('validation.activeOnlyMissing', { field: ldField, dialects: unguarded.join(', ') }),
           })
         }
       }
@@ -409,7 +434,7 @@ function validateTable(
       code: 'initial-data-field-unknown',
       file: initialFile,
       pointer: '/rows',
-      message: `Initial data column "${key}" does not match any field of table "${tableLabel}"; it is ignored when INSERT statements are generated`,
+      ...validationMessage('validation.initialDataFieldUnknown', { column: key, table: tableLabel }),
     })
   }
 }
@@ -429,13 +454,19 @@ export function validateProject(project: ProjectDocuments): ValidationIssue[] {
 
   // ===== common.json =====
   if (common && !isRecord(common)) {
-    issues.push({ severity: 'error', code: 'invalid-type', file: COMMON_FILE, pointer: '', message: 'expected object, got ' + (Array.isArray(common) ? 'array' : typeof common) })
+    issues.push({
+      severity: 'error',
+      code: 'invalid-type',
+      file: COMMON_FILE,
+      pointer: '',
+      ...validationMessage('validation.type', { expected: 'object', actual: Array.isArray(common) ? 'array' : typeof common }),
+    })
   } else if (common) {
     // schema_order lives in current/database.json; the in-memory config keeps it for ordering, so drop it here
     const { schema_order: _schemaOrder, ...commonDocument } = common
     validateDocument(commonSchema, COMMON_FILE, commonDocument, issues)
   } else {
-    issues.push({ severity: 'error', code: 'missing-document', file: COMMON_FILE, pointer: '', message: `${COMMON_FILE} is missing` })
+    issues.push({ severity: 'error', code: 'missing-document', file: COMMON_FILE, pointer: '', ...validationMessage('validation.missingDocument', { file: COMMON_FILE }) })
   }
 
   // ===== current/database.json =====

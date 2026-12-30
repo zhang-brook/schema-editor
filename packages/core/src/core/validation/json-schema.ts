@@ -8,6 +8,8 @@
  * instead of being silently skipped.
  */
 
+import { validationMessage, type ValidationMessageKey, type ValidationMessageParams } from './messages'
+
 /** A JSON Schema object as emitted by the generator */
 export type JsonSchema = Record<string, unknown>
 
@@ -18,6 +20,9 @@ export interface SchemaViolation {
   /** The JSON Schema keyword that rejected the value, e.g. `type`, `required`, `additionalProperties` */
   keyword: SchemaKeyword
   message: string
+  /** Localization key + params for rendering the same violation in the editor's language */
+  messageKey: ValidationMessageKey
+  messageParams?: ValidationMessageParams
 }
 
 export type SchemaKeyword =
@@ -200,14 +205,14 @@ function validateNode(root: JsonSchema, schema: JsonSchema, value: unknown, poin
       out.push({
         pointer,
         keyword: 'anyOf',
-        message: `must match one of: ${branches.map(describeSchema.bind(null, root)).join(' | ')}`,
+        ...validationMessage('validation.anyOf', { shapes: branches.map(describeSchema.bind(null, root)).join(' | ') }),
       })
     }
   }
 
   // `const`
   if ('const' in schema && !deepEqual(value, schema.const)) {
-    out.push({ pointer, keyword: 'const', message: `must equal ${JSON.stringify(schema.const)}` })
+    out.push({ pointer, keyword: 'const', ...validationMessage('validation.constValue', { expected: JSON.stringify(schema.const) }) })
   }
 
   // `enum`
@@ -217,7 +222,7 @@ function validateNode(root: JsonSchema, schema: JsonSchema, value: unknown, poin
       out.push({
         pointer,
         keyword: 'enum',
-        message: `must be one of: ${allowed.map(item => JSON.stringify(item)).join(', ')}`,
+        ...validationMessage('validation.enumValue', { allowed: allowed.map(item => JSON.stringify(item)).join(', ') }),
       })
     }
   }
@@ -226,7 +231,7 @@ function validateNode(root: JsonSchema, schema: JsonSchema, value: unknown, poin
   if (typeof schema.type === 'string') {
     const actual = jsonTypeOf(value)
     if (actual !== schema.type) {
-      out.push({ pointer, keyword: 'type', message: `expected ${schema.type}, got ${actual}` })
+      out.push({ pointer, keyword: 'type', ...validationMessage('validation.type', { expected: schema.type, actual }) })
       return
     }
   }
@@ -240,7 +245,7 @@ function validateNode(root: JsonSchema, schema: JsonSchema, value: unknown, poin
           out.push({
             pointer: appendPointer(pointer, key),
             keyword: 'required',
-            message: `missing required property "${key}"`,
+            ...validationMessage('validation.required', { key }),
           })
         }
       }
@@ -259,7 +264,9 @@ function validateNode(root: JsonSchema, schema: JsonSchema, value: unknown, poin
           out.push({
             pointer: appendPointer(pointer, key),
             keyword: 'additionalProperties',
-            message: `unknown property "${key}"${known.length > 0 ? ` (allowed: ${known.join(', ')})` : ''}`,
+            ...(known.length > 0
+              ? validationMessage('validation.unknownPropertyWithAllowed', { key, allowed: known.join(', ') })
+              : validationMessage('validation.unknownProperty', { key })),
           })
         }
       }
@@ -287,14 +294,14 @@ function validateNode(root: JsonSchema, schema: JsonSchema, value: unknown, poin
       out.push({
         pointer,
         keyword: 'minItems',
-        message: `must contain at least ${schema.minItems} item(s), got ${value.length}`,
+        ...validationMessage('validation.minItems', { min: schema.minItems, actual: value.length }),
       })
     }
     if (typeof schema.maxItems === 'number' && value.length > schema.maxItems) {
       out.push({
         pointer,
         keyword: 'maxItems',
-        message: `must contain at most ${schema.maxItems} item(s), got ${value.length}`,
+        ...validationMessage('validation.maxItems', { max: schema.maxItems, actual: value.length }),
       })
     }
   }

@@ -5,7 +5,14 @@ import { useEditorStore } from '@/stores/editor'
 import SearchIcon from '@/components/icon/SearchIcon.vue'
 import HighlightText from '@/components/common/HighlightText.vue'
 import { useEscClose } from '@/composables/useEscClose'
-import { searchProject, type GlobalSearchHit, type GlobalSearchKind } from 'schema-editor-core/core/search/global-search'
+import {
+  searchProject,
+  type ConfigSearchTarget,
+  type GlobalSearchHit,
+  type GlobalSearchKind,
+} from 'schema-editor-core/core/search/global-search'
+import { buildGlobalSearchConfigEntries } from '@/utils/global-search-config'
+import type { ProjectConfigSubTab } from '@/types/settings'
 
 const store = useEditorStore()
 const { t } = useI18n()
@@ -18,12 +25,41 @@ const activeIndex = ref(0)
 const visible = computed(() => store.showGlobalSearch)
 const trimmedQuery = computed(() => query.value.trim())
 
-const response = computed(() => {
-  if (!store.projectOpened || !trimmedQuery.value) return { hits: [], total: 0 }
-  return searchProject({ common: store.commonConfig, schemas: store.schemas }, query.value)
+const configEntries = computed(() => {
+  if (!store.projectOpened || !store.commonConfig) return []
+  return buildGlobalSearchConfigEntries({
+    common: store.commonConfig,
+    schemas: store.schemas,
+    initialDataMap: store.initialDataMap,
+    enabledDialects: store.enabledDialects,
+    defaultDialect: store.defaultDialect,
+    t: (key, params) => t(key, params ?? {}),
+  })
 })
 
-const GROUP_ORDER: GlobalSearchKind[] = ['schema', 'table', 'field', 'index', 'commonField', 'unifiedType']
+const response = computed(() => {
+  if (!store.projectOpened || !trimmedQuery.value) return { hits: [], total: 0 }
+  return searchProject(
+    {
+      common: store.commonConfig,
+      schemas: store.schemas,
+      initialData: store.initialDataMap,
+      configEntries: configEntries.value,
+    },
+    query.value,
+  )
+})
+
+const GROUP_ORDER: GlobalSearchKind[] = [
+  'schema',
+  'table',
+  'field',
+  'index',
+  'initialDataRow',
+  'commonField',
+  'unifiedType',
+  'config',
+]
 
 // Group hits by kind in fixed display order; flat index keeps keyboard navigation in sync with the visual order
 const grouped = computed(() => {
@@ -112,12 +148,40 @@ function openHit(hit: GlobalSearchHit) {
       })
       store.selectSettingsTab('structure')
       break
+    case 'initialDataRow':
+      store.requestTableEditorTab('initial-data')
+      store.selectTable(hit.schemaIdx, hit.tableIdx)
+      store.requestSearchFocus({
+        kind: 'initialRow',
+        schemaName: hit.schemaName,
+        tableName: hit.tableName,
+        rowIdx: hit.rowIdx,
+      })
+      store.selectSettingsTab('structure')
+      break
     case 'commonField':
     case 'unifiedType':
       store.openProjectConfigSubTab('general')
       break
+    case 'config':
+      openConfigTarget(hit.target)
+      break
   }
   store.closeGlobalSearch()
+}
+
+function openConfigTarget(target: ConfigSearchTarget) {
+  if (target.kind === 'projectConfig') {
+    store.openProjectConfigSubTab(target.tab as ProjectConfigSubTab)
+  } else if (target.kind === 'schema') {
+    store.selectSchemaOnly(target.schemaIdx)
+    store.selectSettingsTab('structure')
+  } else {
+    if (target.tab === 'initial-data') store.requestTableEditorTab('initial-data')
+    else store.requestTableEditorTab('structure')
+    store.selectTable(target.schemaIdx, target.tableIdx)
+    store.selectSettingsTab('structure')
+  }
 }
 
 function onInputKeydown(e: KeyboardEvent) {
@@ -181,9 +245,10 @@ function onInputKeydown(e: KeyboardEvent) {
           >
             <span class="gs-item-head">
               <span class="gs-item-name">
+                <span v-if="entry.hit.kind === 'initialDataRow'" class="gs-row-num">#{{ entry.hit.rowIdx + 1 }}</span>
                 <HighlightText :text="displayName(entry.hit)" :query="query" />
               </span>
-              <span v-if="entry.hit.path" class="gs-item-path">{{ entry.hit.path }}</span>
+              <span v-if="entry.hit.path" class="gs-item-path" :class="{ 'is-text': entry.hit.kind === 'config' }">{{ entry.hit.path }}</span>
             </span>
             <span v-if="entry.hit.comment || entry.hit.detail" class="gs-item-sub">
               <span v-if="entry.hit.comment" class="gs-item-comment">
@@ -383,6 +448,14 @@ function onInputKeydown(e: KeyboardEvent) {
   font-weight: 500;
 }
 
+.gs-row-num {
+  margin-right: 4px;
+  color: var(--fg-subtle);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+}
+
 .gs-item-path {
   flex: none;
   margin-left: auto;
@@ -393,6 +466,11 @@ function onInputKeydown(e: KeyboardEvent) {
   color: var(--fg-subtle);
   font-family: var(--font-mono);
   font-size: 10.5px;
+}
+
+.gs-item-path.is-text {
+  font-family: inherit;
+  font-size: 11px;
 }
 
 .gs-item.active .gs-item-path {

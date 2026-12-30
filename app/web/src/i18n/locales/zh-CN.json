@@ -19,13 +19,21 @@
     "truncated": "结果较多，仅显示前 {n} 条（共 {total} 条）",
     "footer": "↑↓ 选择 · Enter 跳转 · Esc 关闭",
     "unnamedIndex": "（未命名索引）",
+    "configValues": {
+      "on": "开启",
+      "off": "关闭",
+      "notSet": "未设置",
+      "enabledDialects": "启用的方言"
+    },
     "groups": {
       "schema": "Schema",
       "table": "表",
       "field": "字段",
       "index": "索引",
+      "initialDataRow": "初始数据",
       "commonField": "公共字段",
-      "unifiedType": "统一类型"
+      "unifiedType": "统一类型",
+      "config": "配置项"
     }
   },
   "history": {

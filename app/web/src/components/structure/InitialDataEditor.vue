@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, nextTick, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useEditorStore } from '@/stores/editor'
 import { parseDefaultInput } from 'schema-editor-core/utils/file-helpers'
@@ -47,6 +47,43 @@ const stringFieldSet = computed(() => {
 // Current initial data (wrapper)
 const initialData = computed(() => store.currentInitialData)
 const rows = computed(() => initialData.value?.rows)
+
+// ===== Global search jump highlight =====
+const highlightedRowIdx = ref<number | null>(null)
+let highlightTimer: ReturnType<typeof setTimeout> | null = null
+const rowRefs: (HTMLElement | null)[] = []
+
+function setRowRef(el: unknown, idx: number) {
+  rowRefs[idx] = el as HTMLElement | null
+}
+
+watch(
+  () => store.searchFocusTarget,
+  async (target) => {
+    if (!target || target.kind !== 'initialRow') return
+    const schema = store.currentSchema
+    const table = store.currentTable
+    if (!schema || !table || schema.schema !== target.schemaName || table.name !== target.tableName) return
+    if (!rows.value?.[target.rowIdx]) {
+      store.clearSearchFocus(target.nonce)
+      return
+    }
+    // The row may be hidden while the JSON editor is active; switch back to table mode before scrolling
+    editorMode.value = 'table'
+    highlightedRowIdx.value = target.rowIdx
+    await nextTick()
+    rowRefs[target.rowIdx]?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    if (highlightTimer) clearTimeout(highlightTimer)
+    highlightTimer = setTimeout(() => { highlightedRowIdx.value = null }, 2000)
+    store.clearSearchFocus(target.nonce)
+  },
+  { immediate: true },
+)
+
+onBeforeUnmount(() => {
+  if (highlightTimer) clearTimeout(highlightTimer)
+  rowRefs.length = 0
+})
 
 // Table-level INSERT generation mode; inherit means follow the project default
 const insertMode = computed(() => initialData.value?.insert_mode ?? 'inherit')
@@ -361,7 +398,12 @@ function setExprField(row: InitialDataRow, fieldName: string, checked: boolean) 
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="(row, rIdx) in rows" :key="rIdx">
+                <tr
+                  v-for="(row, rIdx) in rows"
+                  :key="rIdx"
+                  :ref="(el) => setRowRef(el, rIdx)"
+                  :class="{ 'is-highlighted': highlightedRowIdx === rIdx }"
+                >
                   <td class="row-num">{{ rIdx + 1 }}</td>
                   <td v-for="fname in fieldNames" :key="fname" class="cell-stack">
                     <input class="table-input" :value="getCellValue(row, fname)"
@@ -502,6 +544,15 @@ function setExprField(row: InitialDataRow, fieldName: string, checked: boolean) 
 .data-table td {
   padding: var(--pad-cell-y) 6px;
   vertical-align: top;
+}
+
+.data-table tr.is-highlighted {
+  background: var(--accent-subtle);
+  box-shadow: inset 0 0 0 1px var(--accent-border);
+}
+
+.data-table tr.is-highlighted td {
+  background: var(--accent-subtle);
 }
 
 .row-num {

@@ -19,13 +19,21 @@
     "truncated": "Showing the first {n} of {total} results",
     "footer": "↑↓ Select · Enter Jump · Esc Close",
     "unnamedIndex": "(unnamed index)",
+    "configValues": {
+      "on": "Enabled",
+      "off": "Disabled",
+      "notSet": "Not set",
+      "enabledDialects": "Enabled dialects"
+    },
     "groups": {
       "schema": "Schema",
       "table": "Table",
       "field": "Field",
       "index": "Index",
+      "initialDataRow": "Initial data",
       "commonField": "Common field",
-      "unifiedType": "Unified type"
+      "unifiedType": "Unified type",
+      "config": "Configuration"
     }
   },
   "history": {

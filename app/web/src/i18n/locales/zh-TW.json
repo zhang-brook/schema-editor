@@ -19,13 +19,21 @@
     "truncated": "結果較多，僅顯示前 {n} 筆（共 {total} 筆）",
     "footer": "↑↓ 選擇 · Enter 跳轉 · Esc 關閉",
     "unnamedIndex": "（未命名索引）",
+    "configValues": {
+      "on": "開啟",
+      "off": "關閉",
+      "notSet": "未設定",
+      "enabledDialects": "啟用的方言"
+    },
     "groups": {
       "schema": "Schema",
       "table": "表",
       "field": "欄位",
       "index": "索引",
+      "initialDataRow": "初始資料",
       "commonField": "公共欄位",
-      "unifiedType": "統一類型"
+      "unifiedType": "統一類型",
+      "config": "設定項目"
     }
   },
   "history": {

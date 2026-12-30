@@ -1,5 +1,41 @@
 # Changelog
 
+## v0.12.0-alpha.3
+
+[compare changes](https://github.com/zhang-brook/schema-editor/compare/v0.11.1...v0.12.0-alpha.3)
+
+### 🚀 Features
+
+- **desktop:** Add NotaDown-style in-app updater with mirrors and channels ([a693c66](https://github.com/zhang-brook/schema-editor/commit/a693c66))
+- **web:** Add jump links to structure validation issues ([1d3ee45](https://github.com/zhang-brook/schema-editor/commit/1d3ee45))
+- **web:** Default project settings page to project info subtab ([8385744](https://github.com/zhang-brook/schema-editor/commit/8385744))
+- **web:** Localize structure validation messages ([cfeaf72](https://github.com/zhang-brook/schema-editor/commit/cfeaf72))
+- **web:** Add global search for tables, fields, indexes and comments ([952f39d](https://github.com/zhang-brook/schema-editor/commit/952f39d))
+- **web:** Search initial data, config items and extended schema metadata ([bf35b05](https://github.com/zhang-brook/schema-editor/commit/bf35b05))
+
+### 🩹 Bug Fixes
+
+- **desktop:** Derive mock update asset from runtime platform ([c174321](https://github.com/zhang-brook/schema-editor/commit/c174321))
+- **web:** Allow clicking toolbar controls in integrated desktop chrome ([4132752](https://github.com/zhang-brook/schema-editor/commit/4132752))
+- **ci:** Run metadata job on tag releases and allow manual refresh ([c05877c](https://github.com/zhang-brook/schema-editor/commit/c05877c))
+- **web:** Prevent selecting text in the empty-state prompt ([21c99da](https://github.com/zhang-brook/schema-editor/commit/21c99da))
+- **ci:** Ensure metadata upload runs after failed-job re-runs ([8e04711](https://github.com/zhang-brook/schema-editor/commit/8e04711))
+
+### 📖 Documentation
+
+- **readme:** Link schema-editor-cli npm package ([63a81d4](https://github.com/zhang-brook/schema-editor/commit/63a81d4))
+
+### 🏡 Chores
+
+- **cli:** Bump schema-editor-cli to 0.1.1 ([dac1c8a](https://github.com/zhang-brook/schema-editor/commit/dac1c8a))
+- Release v0.12.0-alpha.0 ([8777898](https://github.com/zhang-brook/schema-editor/commit/8777898))
+- Release v0.12.0-alpha.1 ([98559b6](https://github.com/zhang-brook/schema-editor/commit/98559b6))
+- Release v0.12.0-alpha.2 ([e083c32](https://github.com/zhang-brook/schema-editor/commit/e083c32))
+
+### 🤖 CI
+
+- **release:** Mirror installers to CNB and upload update metadata to COS ([4f3befd](https://github.com/zhang-brook/schema-editor/commit/4f3befd))
+
 ## v0.12.0-alpha.2
 
 [compare changes](https://github.com/zhang-brook/schema-editor/compare/v0.11.1...v0.12.0-alpha.2)

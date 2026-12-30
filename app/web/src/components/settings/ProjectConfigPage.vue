@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useEditorStore } from '@/stores/editor'
+import type { ProjectConfigSubTab } from '@/types/settings'
 import PageTabs from '@/components/ui/PageTabs.vue'
 import ProjectInfoPanel from './sections/ProjectInfoPanel.vue'
 import CommonUsedFieldsPanel from './sections/CommonUsedFieldsPanel.vue'
@@ -17,16 +18,22 @@ import GlobalPrePostSqlPanel from './sections/GlobalPrePostSqlPanel.vue'
 const store = useEditorStore()
 const { t } = useI18n()
 
-const subTabs = ['project', 'general', 'dialect'] as const
-type SubTab = (typeof subTabs)[number]
+const subTabs: readonly ProjectConfigSubTab[] = ['project', 'general', 'dialect']
 
-const activeSubTab = ref<SubTab>('general')
+const activeSubTab = ref<ProjectConfigSubTab>('general')
 
 // Switch to “Project Info” when entered by clicking the menu bar title; immediate also covers the first mount and repeated clicks after mounting
 watch(() => store.projectInfoTabRequest, (pending) => {
   if (!pending) return
   activeSubTab.value = 'project'
   store.consumeProjectInfoTabRequest()
+}, { immediate: true })
+
+// Validation issue links request a specific sub-tab (e.g. common.json -> General Config)
+watch(() => store.projectConfigSubTabRequest, (pending) => {
+  if (!pending) return
+  activeSubTab.value = pending
+  store.consumeProjectConfigSubTabRequest()
 }, { immediate: true })
 
 const subTabOptions = computed(() =>

@@ -1,13 +1,49 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useEditorStore } from '@/stores/editor'
+import { resolveValidationTarget, type ValidationTarget } from '@/utils/validation-target'
 
 const store = useEditorStore()
+const { t } = useI18n()
 
 /** Maximum number of validation issues rendered in the panel; the rest is summarized by count */
 const MAX_VISIBLE_ISSUES = 100
-const visibleIssues = computed(() => store.validationIssues.slice(0, MAX_VISIBLE_ISSUES))
+const visibleIssues = computed(() =>
+  store.validationIssues.slice(0, MAX_VISIBLE_ISSUES).map(issue => ({
+    issue,
+    target: resolveValidationTarget(issue, store.schemas),
+  })),
+)
 const hiddenIssueCount = computed(() => Math.max(0, store.validationIssues.length - MAX_VISIBLE_ISSUES))
+
+/** Display name of a jump target: tables show schema.table, unnamed documents fall back to a placeholder */
+function targetName(target: ValidationTarget): string {
+  const fallback = '(unnamed)'
+  if (target.kind === 'table') return `${target.schemaName || fallback}.${target.tableName || fallback}`
+  if (target.kind === 'schema') return target.schemaName || fallback
+  return ''
+}
+
+function jumpText(target: ValidationTarget): string {
+  if (target.kind === 'table') return t('commonConfig.validationJumpTable', { name: targetName(target) })
+  if (target.kind === 'schema') return t('commonConfig.validationJumpSchema', { name: targetName(target) })
+  return t('commonConfig.validationJumpCommon')
+}
+
+/** Jump to the editor location behind the issue: table / schema in structure design, or General Config for common.json */
+function jumpToTarget(target: ValidationTarget) {
+  if (target.kind === 'table') {
+    if (target.initialData) store.requestTableEditorTab('initial-data')
+    store.selectTable(target.schemaIdx, target.tableIdx)
+    store.selectSettingsTab('structure')
+  } else if (target.kind === 'schema') {
+    store.selectSchemaOnly(target.schemaIdx)
+    store.selectSettingsTab('structure')
+  } else {
+    store.openProjectConfigSubTab('general')
+  }
+}
 </script>
 
 <template>
@@ -60,7 +96,7 @@ const hiddenIssueCount = computed(() => Math.max(0, store.validationIssues.lengt
             </p>
             <ul class="validation-list">
               <li
-                v-for="(issue, index) in visibleIssues"
+                v-for="({ issue, target }, index) in visibleIssues"
                 :key="`${issue.file}:${issue.pointer}:${issue.code}:${index}`"
                 class="validation-item"
                 :class="`is-${issue.severity}`"
@@ -68,6 +104,16 @@ const hiddenIssueCount = computed(() => Math.max(0, store.validationIssues.lengt
                 <div class="validation-item-head">
                   <span class="validation-code">{{ issue.code }}</span>
                   <span class="validation-location">{{ issue.file }}{{ issue.pointer ? `#${issue.pointer}` : '' }}</span>
+                  <button
+                    v-if="target"
+                    type="button"
+                    class="validation-jump"
+                    :title="jumpText(target)"
+                    @click="jumpToTarget(target)"
+                  >
+                    <span class="validation-jump-label">{{ jumpText(target) }}</span>
+                    <span class="validation-jump-arrow" aria-hidden="true">↗</span>
+                  </button>
                 </div>
                 <div class="validation-message">{{ issue.message }}</div>
               </li>
@@ -176,6 +222,46 @@ textarea.form-input {
 .validation-location {
   color: var(--fg-subtle);
   word-break: break-all;
+}
+
+/* Jump link on the right of the issue head: opens the table / schema / config the issue lives in */
+.validation-jump {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: 0 1 auto;
+  max-width: 100%;
+  min-width: 0;
+  margin-left: auto;
+  padding: 0;
+  border: none;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.validation-jump:hover .validation-jump-label {
+  text-decoration: underline;
+}
+
+.validation-jump:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.validation-jump-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.validation-jump-arrow {
+  flex: none;
+  font-size: 11px;
+  line-height: 1;
 }
 
 .validation-message {

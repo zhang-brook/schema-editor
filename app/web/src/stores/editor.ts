@@ -6,7 +6,7 @@ import type {
   Schema,
   InitialData,
 } from 'schema-editor-core/types/schema'
-import type { SettingsTab } from '@/types/settings'
+import type { ProjectConfigSubTab, SettingsTab } from '@/types/settings'
 import { isFileSystemAccessSupported, isNewStructure, isEmptyFolder } from 'schema-editor-core/utils/file-helpers'
 import { checkVersion } from 'schema-editor-core/utils/structure-migrations/version-utils'
 import { runStructureMigrations } from 'schema-editor-core/utils/structure-migrations'
@@ -214,6 +214,35 @@ export const useEditorStore = defineStore('editor', () => {
     if (!projectInfoTabRequest.value) return false
     projectInfoTabRequest.value = false
     return true
+  }
+
+  // One-shot requests used by validation issue links to open the editor at the matching spot
+  const tableEditorTabRequest = ref<'structure' | 'initial-data' | null>(null)
+  const projectConfigSubTabRequest = ref<ProjectConfigSubTab | null>(null)
+
+  /** Ask the table editor to open on a given sub-tab the next time it mounts (structure / initial data) */
+  function requestTableEditorTab(tab: 'structure' | 'initial-data') {
+    tableEditorTabRequest.value = tab
+  }
+
+  /** Read and clear the table editor sub-tab request; called when TableEditor mounts */
+  function consumeTableEditorTabRequest(): 'structure' | 'initial-data' | null {
+    const tab = tableEditorTabRequest.value
+    tableEditorTabRequest.value = null
+    return tab
+  }
+
+  /** Jump to the project settings page on a specific sub-tab (common.json issues open General Config) */
+  function openProjectConfigSubTab(tab: ProjectConfigSubTab) {
+    projectConfigSubTabRequest.value = tab
+    settingsTab.value = 'project'
+  }
+
+  /** Read and clear the project settings sub-tab request; called when ProjectConfigPage mounts */
+  function consumeProjectConfigSubTabRequest(): ProjectConfigSubTab | null {
+    const tab = projectConfigSubTabRequest.value
+    projectConfigSubTabRequest.value = null
+    return tab
   }
 
   // ===== Enabled SQL dialects (project level, stored in common.json.enabled_dialects) =====
@@ -1165,6 +1194,12 @@ export const useEditorStore = defineStore('editor', () => {
     projectInfoTabRequest,
     openProjectInfoSettings,
     consumeProjectInfoTabRequest,
+    projectConfigSubTabRequest,
+    openProjectConfigSubTab,
+    consumeProjectConfigSubTabRequest,
+    tableEditorTabRequest,
+    requestTableEditorTab,
+    consumeTableEditorTabRequest,
     overlayVisible,
     overlayText,
     confirmUpgradeStructure,

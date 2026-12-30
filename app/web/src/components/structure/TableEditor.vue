@@ -13,7 +13,8 @@ import PrePostSqlEditor from '@/components/common/PrePostSqlEditor.vue'
 const store = useEditorStore()
 const { t } = useI18n()
 
-const activeTab = ref<'structure' | 'initial-data'>('structure')
+// A validation issue link may ask for the initial-data tab (e.g. issues inside initial-data.json)
+const activeTab = ref<'structure' | 'initial-data'>(store.consumeTableEditorTabRequest() ?? 'structure')
 
 const tabOptions = computed(() => [
   { value: 'structure' as const, label: t('tableEditor.tabStructure') },

@@ -148,5 +148,6 @@ const confirmState = useConfirmState()
   padding: 24px;
   text-align: center;
   cursor: pointer;
+  user-select: none;
 }
 </style>

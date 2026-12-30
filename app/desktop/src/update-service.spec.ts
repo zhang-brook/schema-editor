@@ -422,6 +422,62 @@ describe('createUpdateService', () => {
     })
   })
 
+  it('replaces a cached alpha version with the one just checked from self-hosted metadata', async () => {
+    const { updater, service } = setup(
+      { currentVersion: '0.4.0-alpha.7' },
+      { metadataBaseUrl: METADATA_BASE },
+    )
+    let offline = false
+    const fetchMock = vi.fn(async (input: string | URL | Request) => {
+      const raw = String(input)
+      if (raw === GITHUB_LATEST_RELEASE_URL || raw.endsWith('/releases.atom')) {
+        if (offline) {
+          throw new DOMException('The operation was aborted due to timeout', 'TimeoutError')
+        }
+        return new Response(releaseFeed(['v0.4.0-alpha.7', 'v0.3.0']), { status: 200 })
+      }
+      const url = new URL(raw)
+      if (url.pathname === '/latest.yml') return new Response('version: 0.3.0')
+      if (url.pathname === '/alpha.yml') {
+        return new Response(`version: ${offline ? '0.4.0-alpha.8' : '0.4.0-alpha.7'}`)
+      }
+      return new Response('{}', { status: 200 })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    updater.checkForUpdates.mockImplementationOnce(async () => {
+      updater.emit('update-not-available', { version: '0.4.0-alpha.7' })
+      return { updateInfo: { version: '0.4.0-alpha.7' } }
+    })
+    await service.check(true, 'alpha', true)
+
+    // A later check cannot reach GitHub, so the cached alpha.7 from the earlier
+    // check has to give way to the self-hosted channel's alpha.8.
+    offline = true
+    updater.checkForUpdates.mockImplementationOnce(async () => {
+      updater.emit('update-available', { version: '0.4.0-alpha.8' })
+      return { updateInfo: { version: '0.4.0-alpha.8' } }
+    })
+
+    const state = await service.check(true, 'alpha', true)
+
+    expect(state).toMatchObject({
+      status: 'available',
+      version: '0.4.0-alpha.8',
+      metadataSource: 'self-hosted',
+      stableVersion: '0.3.0',
+      prereleaseVersion: '0.4.0-alpha.8',
+    })
+    // The self-hosted bucket sits behind a CDN, so each channel file read must
+    // carry a fresh timestamp query to bypass its cache.
+    const channelRequests = fetchMock.mock.calls
+      .map(([input]) => new URL(String(input)))
+      .filter(url => url.pathname === '/latest.yml' || url.pathname === '/alpha.yml')
+    expect(channelRequests.map(url => url.pathname)).toEqual(['/latest.yml', '/alpha.yml'])
+    for (const url of channelRequests) {
+      expect(url.searchParams.get('t')).toMatch(/^\d+$/)
+    }
+  })
+
   it('rechecks a downloaded update only when forced by a channel switch', async () => {
     const { updater, service } = setup()
     stubGithubReachable(true)

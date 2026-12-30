@@ -283,12 +283,13 @@ jobs:
   metadata:
     name: Upload update metadata to COS
     needs: publish
-    # A cancelled platform job (for example macOS packaging) makes GitHub skip
-    # this job; re-running only the failed jobs can then publish the release
-    # while this needs-only job stays skipped, leaving updater/alpha.yml on the
-    # previous version so clients checking the self-hosted CDN miss the new
-    # release. The explicit condition makes that re-run evaluate and execute
-    # this job once publish has succeeded.
+    # Without an explicit status check GitHub applies the implicit success()
+    # to every transitive need. publish accepts a skipped deploy (prerelease
+    # tags skip it), but that skipped ancestor still made this job skip even
+    # after a failed-job re-run had published the release, leaving
+    # updater/alpha.yml on the previous version for self-hosted CDN clients.
+    # The explicit condition replaces success() and runs this job whenever
+    # publish succeeded and the run was not cancelled.
     if: ${{ !cancelled() && needs.publish.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
